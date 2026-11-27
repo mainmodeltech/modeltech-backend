@@ -2,42 +2,42 @@
   "hero": {
     "eyebrow": "COACHING INDIVIDUEL · EXCEL & POWER BI",
     "title": "Votre fichier. Votre rythme. Un coach.",
-    "description": "Un accompagnement 1:1 sur vos propres données, sans attendre la prochaine cohorte.",
+    "description": "Un accompagnement 1:1 sur vos propres fichiers : coaching Excel, de débutant à avancé, ou coaching Power BI avec préparation à la certification PL-300.",
     "primary": {
-      "label": "Réserver un appel diagnostic",
+      "label": "Demander un coaching",
       "href": "/coaching/demande"
     },
     "secondary": {
       "label": "Voir les formules",
       "href": "#formules"
     },
-    "note": "Appel de 20 minutes offert",
+    "note": "Un test de niveau avant la première séance",
     "image": "/images/photos/picture-5.jpg",
     "imageAlt": "Séance de coaching : un coach et un apprenant sur un fichier de travail"
   },
   "slots": {
     "title": "Créneaux cette semaine",
-    "badge": "3 places / semaine",
+    "badge": "",
     "bookHref": "/coaching/demande",
     "items": [],
-    "formatNote": "Visio ou présentiel à Dakar",
-    "durationNote": "1h30 par séance"
+    "formatNote": "Séances individuelles en ligne, enregistrées",
+    "durationNote": "1 h 30 (Excel) ou 2 h (Power BI + PL-300)"
   },
   "whoFor": {
     "eyebrow": "POUR QUI",
     "title": "Le coaching est fait pour vous si…",
     "items": [
       {
-        "title": "Un rapport à livrer vite",
-        "description": "Vous avez un fichier urgent et pas le temps d'attendre une cohorte."
+        "title": "Un socle Excel solide",
+        "description": "Du débutant à l'avancé, ou en préparation d'un bootcamp Power BI ou Excel Automatisation."
       },
       {
-        "title": "Aucune cohorte à la bonne date",
-        "description": "Les prochaines sessions ne correspondent pas à votre calendrier."
+        "title": "Vos propres rapports, plus vite",
+        "description": "Vous voulez construire ou refondre vos rapports Power BI avec un formateur pour vous seul."
       },
       {
-        "title": "Un blocage précis",
-        "description": "Vous êtes bloqué sur un point technique précis, pas besoin d'un programme complet."
+        "title": "La certification Microsoft PL-300",
+        "description": "Une préparation ciblée sur les quatre domaines de l'examen, avec le simulateur."
       }
     ]
   },
@@ -47,40 +47,49 @@
     "onQuote": "Sur devis",
     "choose": "Choisir cette formule",
     "recommended": "RECOMMANDÉ",
-    "note": "Paiement Wave, Orange Money ou virement · Facturation entreprise possible.",
+    "note": "Wave, Orange Money ou virement, et paiement en ligne via PayDunya. Entreprises : 250 000 FCFA par participant pour le Coaching Power BI + PL-300, sur devis pour le Coaching Excel. Prix nets : Model Technologie n'est pas assujettie à la TVA.",
     "tiers": [
       {
-        "name": "Séance déblocage",
-        "sessions": "1 séance",
-        "price": "",
+        "name": "Coaching Excel — 6 séances",
+        "sessions": "6 séances de 1 h 30 · 9 h · 3 à 6 semaines",
+        "price": "120 000 FCFA",
         "highlight": false,
         "features": [
-          "1h30 en visio ou à Dakar",
-          "Sur votre propre fichier",
-          "Support écrit après la séance"
+          "Test de niveau avant la première séance",
+          "Exercices sur vos propres fichiers",
+          "Supports de cours à conserver",
+          "Séances enregistrées",
+          "Contact direct avec votre coach",
+          "Attestation de fin de coaching"
         ]
       },
       {
-        "name": "Pack Progression",
-        "sessions": "5 séances",
-        "price": "",
-        "highlight": true,
+        "name": "Coaching Excel — 10 séances",
+        "sessions": "10 séances de 1 h 30 · 15 h · 5 à 10 semaines",
+        "price": "180 000 FCFA",
+        "highlight": false,
         "features": [
-          "1h30 par séance",
-          "Support WhatsApp entre les séances",
-          "Plan personnalisé",
-          "Certificat de suivi"
+          "Test de niveau avant la première séance",
+          "Exercices sur vos propres fichiers",
+          "Supports de cours à conserver",
+          "Séances enregistrées",
+          "Contact direct avec votre coach",
+          "Attestation de fin de coaching"
         ]
       },
       {
-        "name": "Accompagnement projet",
-        "sessions": "10 séances",
-        "price": "",
+        "name": "Coaching Power BI + PL-300",
+        "sessions": "6 séances de 2 h · 12 h · 6 semaines",
+        "price": "250 000 FCFA",
         "highlight": false,
         "features": [
-          "Suivi d'un projet complet",
-          "Préparation PL-300 possible",
-          "Support WhatsApp illimité"
+          "Questionnaire de positionnement avant la première séance",
+          "Plateforme vidéo pendant 3 mois",
+          "Simulateur PL-300 pendant 2 mois",
+          "Exercices et quiz de suivi",
+          "Séances enregistrées",
+          "Contact direct avec votre coach",
+          "Certificat de fin de formation"
         ]
       }
     ]
@@ -90,28 +99,28 @@
     "title": "Comment ça marche.",
     "steps": [
       {
-        "title": "Appel diagnostic offert",
-        "description": "20 minutes pour cerner votre besoin."
+        "title": "Test de niveau",
+        "description": "Un test (Excel) ou un questionnaire de positionnement (Power BI) fixe votre point de départ."
       },
       {
-        "title": "Plan sur mesure",
-        "description": "Un programme de séances adapté à votre objectif."
+        "title": "Plan de séances",
+        "description": "Un programme adapté à votre point de départ et à votre objectif."
       },
       {
-        "title": "Séances en visio ou à Dakar",
-        "description": "1h30 par séance, sur votre propre fichier."
+        "title": "Séances individuelles en ligne",
+        "description": "Sur vos propres fichiers, enregistrées pour les revoir."
       },
       {
-        "title": "Livrable et support",
-        "description": "Un fichier fonctionnel et un support écrit."
+        "title": "Suivi et attestation",
+        "description": "Contact direct avec votre coach, attestation ou certificat de fin de coaching."
       }
     ]
   },
   "coach": {
     "initials": "MT",
     "label": "VOTRE COACH",
-    "name": "Un formateur certifié Model Technologie",
-    "description": "Formateur Power BI certifié, accompagne des professionnels sur leurs projets data depuis plusieurs années.",
+    "name": "Un formateur praticien de Model Technologie",
+    "description": "Nos formateurs pratiquent la data en entreprise : ils vous accompagnent directement sur vos fichiers de travail.",
     "linkedinLabel": "Profil LinkedIn",
     "testimonial": {
       "quote": "",
@@ -122,13 +131,13 @@
     "eyebrow": "AVANT DE RÉSERVER",
     "title": "Vos questions",
     "cta": {
-      "label": "Réserver mon appel",
+      "label": "Demander un coaching",
       "href": "/coaching/demande"
     },
     "items": [
       {
-        "question": "Dois-je préparer quelque chose avant la séance ?",
-        "answer": "Envoyez-nous votre fichier et une description du besoin au moins 24h avant."
+        "question": "Dois-je préparer quelque chose avant la première séance ?",
+        "answer": "Un test de niveau fixe le point de départ du Coaching Excel ; le Coaching Power BI + PL-300 commence par un questionnaire de positionnement."
       },
       {
         "question": "Mes données sont-elles confidentielles ?",
@@ -136,11 +145,19 @@
       },
       {
         "question": "Puis-je reporter une séance ?",
-        "answer": "Oui, avec au moins 24h de préavis, sans frais."
+        "answer": "Une séance manquée n'est reprogrammée que si le coach est prévenu au moins 24 h avant."
       },
       {
         "question": "Le coaching prépare-t-il à la certification PL-300 ?",
-        "answer": "Oui, le pack Accompagnement projet peut inclure une préparation ciblée PL-300."
+        "answer": "Oui : le Coaching Power BI + PL-300 couvre les quatre domaines de l'examen, avec le simulateur pendant 2 mois et un examen blanc commenté. L'inscription à l'examen Microsoft est à part : voucher refacturé à prix coûtant (83 USD), avec l'option d'accompagnement à 100 000 FCFA."
+      },
+      {
+        "question": "Mon employeur peut-il payer ?",
+        "answer": "Oui : tarif entreprise avec convention, facture et attestation au nom de l'entreprise."
+      },
+      {
+        "question": "Comment payer ?",
+        "answer": "Wave, Orange Money ou virement, et paiement en ligne via PayDunya."
       }
     ]
   }

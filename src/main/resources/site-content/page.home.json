@@ -1,19 +1,19 @@
 {
   "hero": {
-    "badgeOpen": "Prochaine cohorte — candidatures ouvertes · Dakar & en ligne",
-    "badgeClosed": "Prochaines cohortes bientôt annoncées · Dakar & en ligne",
+    "badgeOpen": "Prochaine cohorte — candidatures ouvertes · en ligne, une séance à Dakar",
+    "badgeClosed": "Nouvelles cohortes chaque mois à partir de janvier 2027 · en ligne, une séance à Dakar",
     "titleMobile": {
       "before": "La data au service de",
       "accent": "votre métier."
     },
-    "subtitleMobile": "Banquiers, comptables, RH, commerciaux : maîtrisez Excel, Power BI et Python sur vos propres cas.",
+    "subtitleMobile": "Banque, finance, RH, commercial : montez en compétences sur vos propres cas, en plus de votre emploi.",
     "titleDesktop": {
-      "before": "Des compétences concrètes pour",
+      "before": "La data au service de",
       "accent": "votre métier."
     },
-    "subtitleDesktop": "Data, Power BI, gestion de projet : des formations courtes, sur vos propres cas, pour les banquiers, comptables, RH et managers en poste.",
+    "subtitleDesktop": "Excel, Power BI, Python & SQL — et l'IA générative — pour les professionnels et les entreprises d'Afrique de l'Ouest qui veulent monter en compétences, sur leurs propres cas.",
     "primaryOpen": "Rejoindre la prochaine cohorte",
-    "primaryClosed": "Voir la prochaine cohorte",
+    "primaryClosed": "Être prévenu de la prochaine cohorte",
     "secondary": {
       "label": "Former mon équipe",
       "href": "/entreprises"
@@ -25,14 +25,14 @@
   },
   "visual": {
     "imageAlt": "Apprenantes d'une cohorte Model Technologie travaillant ensemble sur un exercice, en salle à Dakar",
-    "quote": "Mon reporting mensuel prenait 2 jours. Maintenant 2 heures.",
-    "author": "Emmanuel Bouadi — Data Analyst, Wave",
-    "authorExtra": " · alumni Power BI",
+    "quote": "",
+    "author": "",
+    "authorExtra": "",
     "image": "/images/photos/picture-4.jpg"
   },
   "proof": {
     "alumniStat": {
-      "value": "30+",
+      "value": "50+",
       "label": "alumni formés depuis 2023"
     },
     "formationsLabel": "formations au catalogue",
@@ -43,17 +43,23 @@
     "companiesLabel": "NOS ALUMNI TRAVAILLENT CHEZ",
     "companies": [
       "Wave",
-      "UBA Sénégal",
-      "CETUD",
-      "Afrika Banque"
+      "Sonatel",
+      "SGBS",
+      "CGF Bourse",
+      "BCEAO",
+      "CETUD (BRT)",
+      "InTouch",
+      "BDK",
+      "CBAO",
+      "CESAG"
     ]
   },
   "cohort": {
     "eyebrowOpen": "PROCHAINE COHORTE · CANDIDATURES OUVERTES",
     "eyebrowClosed": "PROCHAINES COHORTES · BIENTÔT ANNONCÉES",
-    "titleWithPlaces": "{places} places par parcours. Vos données, vos cas.",
-    "titleDefault": "De petits groupes. Vos données, vos cas.",
-    "description": "4 semaines, en petit groupe, avec un formateur qui pratique en entreprise. Vous arrivez avec un problème de votre travail — vous repartez avec le tableau de bord ou l'automatisation qui le règle.",
+    "titleWithPlaces": "10 participants maximum par cohorte. Vos données, vos cas.",
+    "titleDefault": "10 participants maximum par cohorte. Vos données, vos cas.",
+    "description": "4 à 6 semaines de cours, puis 15 jours de projet, en petit groupe. Des vidéos à votre rythme et un live de 2 h le samedi matin, enregistré : compatible avec un emploi à temps plein. Vous arrivez avec un problème de votre travail, vous repartez avec un livrable concret.",
     "applyOpen": "Candidater",
     "applyClosed": "Voir les formations",
     "compare": "Comparer les parcours →",
@@ -74,40 +80,40 @@
       {
         "title": "Banque & Finance",
         "description": "Reporting réglementaire, suivi du PNB, tableaux de bord agences.",
-        "path": "Excel avancé → Power BI"
+        "path": "Coaching Excel → Bootcamp Power BI"
       },
       {
         "title": "Comptabilité & Audit",
         "description": "Rapprochements, clôtures, états automatisés sans copier-coller.",
-        "path": "Excel VBA → Power BI"
+        "path": "Excel Automatisation (VBA) → Power BI"
       },
       {
         "title": "Ressources humaines",
         "description": "Masse salariale, absentéisme, bilan social en un clic.",
-        "path": "Excel avancé → Power BI"
+        "path": "Coaching Excel → Power BI"
       },
       {
         "title": "Marketing & Commercial",
         "description": "Pipeline, performance des ventes, segmentation clients.",
-        "path": "Power BI → Python / SQL"
+        "path": "Power BI → Python & SQL"
       }
     ]
   },
   "parcours": {
     "eyebrow": "DATA & BI — NOTRE SPÉCIALITÉ",
-    "title": "4 semaines. Un livrable concret à la fin.",
+    "title": "4 à 6 semaines de cours, 15 jours de projet. Un livrable concret.",
     "all": "Voir le catalogue complet →",
     "seeProgram": "Voir le programme",
     "fallbackTag": "FORMATION"
   },
   "newDomain": {
     "badge": "NOUVEAU",
-    "eyebrow": "GESTION DE PROJET & AGILE",
-    "title": "Préparez PSM I ou CAPM avec nos partenaires experts.",
-    "description": "Des formations dispensées par des partenaires experts, avec l'inscription, le paiement et le suivi assurés par Model Technologie.",
+    "eyebrow": "IA GÉNÉRATIVE",
+    "title": "Des instructions utiles, fiables et réutilisables pour ChatGPT, Claude, Gemini ou Copilot.",
+    "description": "Prompt engineering pour professionnels : managers, assistants, équipes RH, finance, commerciales, communication et data qui veulent gagner du temps sur leurs écrits, synthèses et analyses. Vous repartez avec votre bibliothèque de 10 prompts.",
     "cta": {
-      "label": "Voir les formations",
-      "href": "/formations"
+      "label": "Voir la formation",
+      "href": "/formations/prompt-engineering-professionnels"
     },
     "partner": {
       "label": "Vous êtes formateur ? Devenez partenaire →",
@@ -117,9 +123,9 @@
   "coaching": {
     "eyebrow": "COACHING INDIVIDUEL",
     "title": "Pas de cohorte à la bonne date ? Avancez en 1:1.",
-    "description": "Séances Excel avancé ou Power BI, sur votre fichier, à votre rythme. 3 places par semaine seulement.",
+    "description": "Un formateur pour vous seul, sur vos fichiers de travail : coaching Excel, de débutant à avancé, ou coaching Power BI avec préparation à la certification PL-300.",
     "cta": {
-      "label": "Réserver un créneau",
+      "label": "Découvrir le coaching",
       "href": "/coaching"
     },
     "image": "/images/photos/picture-5.jpg",
@@ -134,37 +140,42 @@
     {
       "eyebrow": "CERTIFICATION",
       "title": "Un certificat vérifiable, à afficher sur LinkedIn.",
-      "description": "Délivré après validation du projet final. Préparation à la certification Microsoft PL-300 pour le parcours Power BI."
+      "description": "Délivré après validation du projet final. En option : l'accompagnement à la certification Microsoft PL-300, pour le parcours Power BI."
     },
     {
-      "eyebrow": "COMMUNAUTÉ",
-      "title": "Le réseau alumni, après la formation.",
-      "description": "Entraide, offres d'emploi data et ateliers entre anciens de toutes les cohortes."
+      "eyebrow": "ACCOMPAGNEMENT",
+      "title": "Un formateur qui répond sous 24 h ouvrées.",
+      "description": "Un groupe WhatsApp par cohorte, un retour individuel sur votre projet final et un Demo Day pour présenter votre travail."
     }
   ],
   "enterprises": {
     "eyebrow": "ENTREPRISES",
     "title": "Rendez vos équipes autonomes sur la donnée.",
-    "description": "Un diagnostic gratuit, puis un programme construit sur vos fichiers et vos outils. En présentiel dans vos locaux ou à distance.",
+    "description": "Un diagnostic gratuit de 45 minutes, puis une proposition chiffrée sous 72 h. Des formations construites sur vos fichiers et vos outils, en présentiel dans vos locaux à Dakar ou à distance.",
     "cta": {
       "label": "Demander un diagnostic gratuit",
       "href": "/entreprises"
     },
     "offers": [
       {
-        "eyebrow": "MISE À NIVEAU EXCEL",
-        "title": "Un socle Excel commun pour toute l'entreprise",
-        "description": "Débutant, intermédiaire, avancé : chaque collaborateur au bon palier, après un test de positionnement."
+        "eyebrow": "SOCLE EXCEL COMMUN",
+        "title": "Un socle Excel commun pour toute l'équipe",
+        "description": "Un groupe par niveau, après un test de positionnement. Test avant et après, rapport de progression au manager."
       },
       {
-        "eyebrow": "POWER BI SUR MESURE",
+        "eyebrow": "POWER BI POUR LES MÉTIERS",
         "title": "Du tableur au tableau de bord interactif",
-        "description": "Modélisation, DAX, publication et gouvernance, sur vos propres rapports."
+        "description": "Power Query, modélisation, DAX et publication, sur vos propres rapports."
       },
       {
-        "eyebrow": "PARCOURS DATA SUR MESURE",
-        "title": "Toute la chaîne : collecte, nettoyage, analyse, restitution",
-        "description": "Adapté aux outils déjà en place, avec un projet réel de votre équipe comme fil rouge."
+        "eyebrow": "DE LA DONNÉE À LA DÉCISION",
+        "title": "SQL, analyse et restitution, avec un projet réel de l'équipe",
+        "description": "Un parcours de 6 jours, construit autour d'un cas de votre entreprise."
+      },
+      {
+        "eyebrow": "PROMPT ENGINEERING",
+        "title": "Cadrer l'usage de l'IA dans vos équipes",
+        "description": "Express, Standard ou Étalé : des instructions fiables et réutilisables pour vos écrits, synthèses et analyses."
       }
     ],
     "forWhomLabel": "Pour qui :",
@@ -180,25 +191,29 @@
   },
   "closing": {
     "title": "Prêt à gagner des heures chaque semaine ?",
-    "description": "Candidatez à la prochaine cohorte ou écrivez-nous sur WhatsApp : réponse sous 24h.",
+    "description": "Candidatez à la prochaine cohorte ou écrivez-nous sur WhatsApp : réponse sous 24 h ouvrées.",
     "apply": "Candidater",
     "whatsapp": "WhatsApp",
     "faq": [
       {
         "question": "Je travaille à temps plein, est-ce compatible ?",
-        "answer": "Oui — les cohortes se déroulent le soir et le samedi, pensées pour les professionnels en poste."
+        "answer": "Oui : vidéos à votre rythme et un seul live de 2 h le samedi matin, enregistré."
       },
       {
-        "question": "Quel parcours choisir selon mon niveau ?",
-        "answer": "Chaque formation précise son niveau de prérequis. En cas de doute, faites le quiz d'orientation ou écrivez-nous."
+        "question": "Je suis débutant, par où commencer ?",
+        "answer": "Le test de positionnement vous oriente ; si votre niveau Excel est juste, commencez par le Coaching Excel."
       },
       {
-        "question": "Mon employeur peut-il financer la formation ?",
-        "answer": "Oui, nous émettons une facture ou un bon de commande entreprise sur demande."
+        "question": "Mon employeur peut-il payer ?",
+        "answer": "Oui : tarif entreprise avec convention, facture et attestation au nom de l'entreprise."
       },
       {
-        "question": "Paiement : Wave, Orange Money, virement ?",
-        "answer": "Les trois sont acceptés, avec des facilités de paiement possibles selon le parcours."
+        "question": "Le certificat est-il reconnu ?",
+        "answer": "Il atteste d'un projet réel et se vérifie en ligne. Pour une reconnaissance internationale, préparez la certification Microsoft PL-300."
+      },
+      {
+        "question": "Comment payer ?",
+        "answer": "Wave, Orange Money ou virement, et paiement en ligne via PayDunya ; paiement en deux fois possible pour les particuliers."
       }
     ]
   }

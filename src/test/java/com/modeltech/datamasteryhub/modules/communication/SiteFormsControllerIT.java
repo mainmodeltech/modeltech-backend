@@ -174,6 +174,16 @@ class SiteFormsControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void diagnostic_acceptsThePromptEngineeringNeed() throws Exception {
+        mockMvc.perform(post("/api/v1/diagnostic-requests").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"firstName":"Awa","lastName":"Ndiaye","email":"awa@banque.sn","company":"Banque X","role":"DRH",
+                                 "peopleCount":"RANGE_6_15","need":"PROMPT_ENGINEERING"}"""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.details.need").value("PROMPT_ENGINEERING"));
+    }
+
+    @Test
     void diagnostic_validatesRequiredFieldsAndEnums() throws Exception {
         mockMvc.perform(post("/api/v1/diagnostic-requests").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())

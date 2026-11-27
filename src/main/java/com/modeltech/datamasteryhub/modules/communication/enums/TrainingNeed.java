@@ -5,6 +5,7 @@ public enum TrainingNeed {
     EXCEL_UPGRADE("Mise à niveau Excel"),
     POWER_BI_CUSTOM("Power BI sur mesure"),
     DATA_PATH_CUSTOM("Parcours data sur mesure"),
+    PROMPT_ENGINEERING("Prompt engineering (IA générative)"),
     UNDECIDED("Je ne sais pas encore");
 
     private final String label;

@@ -3,25 +3,42 @@
     "badge": "Essai gratuit disponible · Forfaits bientôt",
     "eyebrow": "Simulateur de certification",
     "title": "Réussissez le PL-300 : Microsoft Power BI Data Analyst",
-    "description": "Vous maîtrisez déjà Power BI ? Entraînez-vous dans les conditions de l'examen, mesurez votre niveau compétence par compétence et révisez uniquement ce qui vous manque, sans suivre un cours complet.",
-    "primary": { "label": "Essayer gratuitement", "href": "#essai" },
-    "secondary": { "label": "Voir le contenu prévu", "href": "#contenu" },
+    "description": "Entraînez-vous à l'examen Microsoft Power BI Data Analyst avec des examens blancs corrigés et notés, pendant 2 mois. Pour celles et ceux qui pratiquent déjà Power BI : le bootcamp ou une expérience équivalente.",
+    "primary": {
+      "label": "Essayer gratuitement",
+      "href": "#essai"
+    },
+    "secondary": {
+      "label": "Voir le contenu prévu",
+      "href": "#contenu"
+    },
     "points": [
-      "Examens blancs chronométrés (100 minutes)",
-      "Entraînement par domaine avec correction immédiate",
-      "Questions en anglais, explications en français",
-      "Résultats par compétence et plan de révision"
+      "Des examens blancs en ligne, à votre rythme, pendant 2 mois",
+      "Une correction expliquée de chaque question",
+      "Un score détaillé par domaine",
+      "Des conseils pour le jour de l'examen"
     ],
-    "image": { "url": "", "alt": "" }
+    "image": {
+      "url": "",
+      "alt": ""
+    }
   },
   "audience": {
     "eyebrow": "Pour qui ?",
-    "title": "Pour ceux qui savent déjà faire et veulent le prouver",
+    "title": "Pour ceux qui pratiquent déjà Power BI et visent la certification",
     "items": [
-      { "title": "Analystes et experts Excel", "description": "Vous utilisez déjà Power BI ou Excel au quotidien et voulez valider officiellement votre niveau." },
-      { "title": "Professionnels financés par leur employeur", "description": "Vous devez justifier votre préparation et passer l'examen dans un délai précis." },
-      { "title": "Étudiants et jeunes diplômés", "description": "Vous voulez un diplôme reconnu à l'international pour démarrer votre carrière data." },
-      { "title": "Candidats à un second essai", "description": "Vous avez déjà tenté l'examen et voulez cibler précisément vos points faibles." }
+      {
+        "title": "Candidats à la certification PL-300",
+        "description": "Vous préparez l'examen Microsoft Power BI Data Analyst et voulez vous y entraîner."
+      },
+      {
+        "title": "Alumni du bootcamp Power BI",
+        "description": "Vous avez suivi le bootcamp et voulez valider votre niveau avant l'examen."
+      },
+      {
+        "title": "Utilisateurs de Power BI",
+        "description": "Vous pratiquez Power BI au quotidien et voulez mesurer votre niveau, domaine par domaine."
+      }
     ]
   },
   "coverage": {
@@ -33,22 +50,38 @@
       {
         "name": "Préparer les données",
         "weight": "25–30 %",
-        "topics": ["Se connecter aux sources et choisir Import, DirectQuery ou DirectLake", "Profiler et nettoyer les données", "Transformer et charger avec Power Query"]
+        "topics": [
+          "Se connecter aux sources et choisir Import, DirectQuery ou DirectLake",
+          "Profiler et nettoyer les données",
+          "Transformer et charger avec Power Query"
+        ]
       },
       {
         "name": "Modéliser les données",
         "weight": "25–30 %",
-        "topics": ["Relations, cardinalité et table de dates", "Mesures DAX, CALCULATE et intelligence temporelle", "Optimiser les performances du modèle"]
+        "topics": [
+          "Relations, cardinalité et table de dates",
+          "Mesures DAX, CALCULATE et intelligence temporelle",
+          "Optimiser les performances du modèle"
+        ]
       },
       {
         "name": "Visualiser et analyser les données",
         "weight": "25–30 %",
-        "topics": ["Choisir et formater les visuels", "Signets, infobulles, navigation et accessibilité", "Repérer tendances, valeurs atypiques et prévisions"]
+        "topics": [
+          "Choisir et formater les visuels",
+          "Signets, infobulles, navigation et accessibilité",
+          "Repérer tendances, valeurs atypiques et prévisions"
+        ]
       },
       {
         "name": "Gérer et sécuriser Power BI",
         "weight": "15–20 %",
-        "topics": ["Espaces de travail, applications et distribution", "Actualisation planifiée et passerelles", "Sécurité au niveau des lignes et étiquettes de sensibilité"]
+        "topics": [
+          "Espaces de travail, applications et distribution",
+          "Actualisation planifiée et passerelles",
+          "Sécurité au niveau des lignes et étiquettes de sensibilité"
+        ]
       }
     ]
   },
@@ -56,54 +89,47 @@
     "eyebrow": "Ce que vous aurez",
     "title": "Tout pour arriver prêt le jour de l'examen",
     "items": [
-      { "title": "Examens blancs en conditions réelles", "description": "Chronomètre, navigation entre les questions, marquage, correction détaillée à la fin.", "status": "" },
-      { "title": "Entraînement par domaine", "description": "Travaillez une compétence à la fois avec la correction immédiate et l'explication en français.", "status": "" },
-      { "title": "Résultats par compétence", "description": "Un score estimé (indicatif) et vos points forts et faibles, domaine par domaine.", "status": "" },
-      { "title": "Plan de révision", "description": "Un planning de révision adapté à votre date d'examen.", "status": "Après l'ouverture" },
-      { "title": "Labs guidés", "description": "Exercices pas à pas avec jeux de données, pour pratiquer ce que les questions testent.", "status": "Après l'ouverture" },
-      { "title": "Coaching en option", "description": "Des séances avec un formateur pour débloquer vos points difficiles.", "status": "" }
+      {
+        "title": "Examens blancs en ligne",
+        "description": "Des examens blancs corrigés et notés, à passer à votre rythme pendant 2 mois.",
+        "status": ""
+      },
+      {
+        "title": "Correction expliquée",
+        "description": "Chaque question est corrigée avec son explication.",
+        "status": ""
+      },
+      {
+        "title": "Score détaillé par domaine",
+        "description": "Préparer les données, modéliser, visualiser et analyser, gérer et sécuriser : vos points forts et faibles, domaine par domaine.",
+        "status": ""
+      },
+      {
+        "title": "Conseils pour le jour de l'examen",
+        "description": "Gérer votre temps et aborder l'examen avec une stratégie claire.",
+        "status": ""
+      }
     ]
   },
   "plans": {
-    "eyebrow": "Forfaits",
-    "title": "Choisissez votre niveau de préparation",
-    "note": "Tarifs prévisionnels en FCFA, confirmés à l'ouverture. Aucun paiement n'est demandé aujourd'hui.",
+    "eyebrow": "Tarif",
+    "title": "Un accès simple, pour 2 mois",
+    "note": "Inclus dans le Coaching Power BI + PL-300. Prix net : Model Technologie n'est pas assujettie à la TVA.",
     "items": [
       {
-        "code": "ESSENTIEL",
-        "name": "Essentiel",
-        "price": "25 000 FCFA",
-        "duration": "Accès 30 jours",
-        "highlighted": false,
-        "badge": "",
-        "features": ["Banque de questions par domaine", "2 examens blancs", "Correction détaillée en français"]
-      },
-      {
         "code": "PRO",
-        "name": "Pro",
-        "price": "45 000 FCFA",
-        "duration": "Accès 90 jours",
+        "name": "Simulateur d'examen PL-300",
+        "price": "35 000 FCFA",
+        "duration": "Accès 2 mois",
         "highlighted": true,
-        "badge": "Recommandé",
-        "features": ["Banque de questions complète", "5 examens blancs de 100 minutes", "Résultats par compétence", "Plan de révision", "Labs guidés (après l'ouverture)"]
-      },
-      {
-        "code": "PRO_COACHING",
-        "name": "Pro + coaching",
-        "price": "75 000 FCFA",
-        "duration": "Accès 90 jours",
-        "highlighted": false,
         "badge": "",
-        "features": ["Tout le forfait Pro", "2 séances d'1 heure avec un formateur"]
-      },
-      {
-        "code": "ENTREPRISE",
-        "name": "Entreprise ou école",
-        "price": "Sur devis",
-        "duration": "Licences par lot",
-        "highlighted": false,
-        "badge": "",
-        "features": ["Licences nominatives", "Suivi de cohorte avec accord des participants"]
+        "features": [
+          "Examens blancs pendant 2 mois",
+          "Correction expliquée de chaque question",
+          "Score détaillé par domaine",
+          "Conseils pour le jour de l'examen",
+          "Tarif entreprise : 35 000 FCFA par participant"
+        ]
       }
     ]
   },
@@ -111,22 +137,52 @@
     "eyebrow": "Comment ça marche",
     "title": "De l'entraînement à l'examen officiel",
     "items": [
-      { "title": "Choisissez votre forfait", "description": "Accès immédiat après le paiement, avec un nombre de tentatives par examen." },
-      { "title": "Passez des examens blancs", "description": "Dans les conditions de l'examen : temps limité, correction à la fin." },
-      { "title": "Analysez vos résultats", "description": "Repérez vos compétences faibles et revoyez les questions manquées." },
-      { "title": "Réservez l'examen officiel", "description": "L'inscription et le prix de l'examen sont gérés par Microsoft et Pearson VUE, en plus du simulateur." }
+      {
+        "title": "Achetez votre accès",
+        "description": "Accès immédiat après le paiement, pendant 2 mois."
+      },
+      {
+        "title": "Passez des examens blancs",
+        "description": "En ligne, à votre rythme, avec correction expliquée à la fin."
+      },
+      {
+        "title": "Analysez vos résultats",
+        "description": "Repérez vos domaines faibles et revoyez les questions manquées."
+      },
+      {
+        "title": "Réservez l'examen officiel",
+        "description": "L'inscription et le prix de l'examen sont gérés par Microsoft et Pearson VUE, en plus du simulateur."
+      }
     ]
   },
   "faq": {
     "eyebrow": "Questions fréquentes",
     "title": "Avant de vous inscrire",
     "items": [
-      { "question": "Le simulateur contient-il les vraies questions de l'examen ?", "answer": "Non. Toutes les questions sont originales et rédigées par nos experts à partir du guide d'étude public de Microsoft. Les questions réelles sont confidentielles : nous n'en proposons jamais." },
-      { "question": "Dois-je suivre le bootcamp pour utiliser le simulateur ?", "answer": "Non. Le simulateur est conçu pour les personnes qui ont déjà de l'expérience et veulent se préparer directement à l'examen." },
-      { "question": "Dans quelle langue sont les questions ?", "answer": "En anglais, comme dans l'examen, avec des explications en français pour chaque question." },
-      { "question": "Le simulateur garantit-il la réussite ?", "answer": "Non, personne ne peut le garantir. Il vous permet de mesurer précisément votre niveau et de combler vos lacunes avant de payer l'examen." },
-      { "question": "Combien coûte l'examen officiel ?", "answer": "Son prix est fixé par Microsoft selon le pays et n'est pas inclus dans nos forfaits. Consultez la page de l'examen PL-300 sur Microsoft Learn." },
-      { "question": "Quand le simulateur ouvre-t-il ?", "answer": "Dès que le contenu est finalisé et relu. Les personnes inscrites sur la liste d'attente sont prévenues en premier." }
+      {
+        "question": "Le simulateur contient-il les vraies questions de l'examen ?",
+        "answer": "Non. Toutes les questions sont originales et rédigées par nos experts à partir du guide d'étude public de Microsoft. Les questions réelles sont confidentielles : nous n'en proposons jamais."
+      },
+      {
+        "question": "Dois-je suivre le bootcamp pour utiliser le simulateur ?",
+        "answer": "Pas obligatoirement : le simulateur s'adresse à celles et ceux qui pratiquent déjà Power BI, avec le bootcamp ou une expérience équivalente."
+      },
+      {
+        "question": "Dans quelle langue sont les questions ?",
+        "answer": "En anglais, comme dans l'examen, avec des explications en français pour chaque question."
+      },
+      {
+        "question": "Le simulateur garantit-il la réussite ?",
+        "answer": "Non, personne ne peut le garantir. Il vous permet de mesurer précisément votre niveau et de combler vos lacunes avant de payer l'examen."
+      },
+      {
+        "question": "Combien coûte l'examen officiel ?",
+        "answer": "Son prix est fixé par Microsoft selon le pays et n'est pas inclus dans le simulateur. Model Technologie propose en option un accompagnement à la certification (100 000 FCFA, voucher d'examen refacturé à prix coûtant, 83 USD)."
+      },
+      {
+        "question": "Quand le simulateur ouvre-t-il ?",
+        "answer": "Dès que le contenu est finalisé et relu. Les personnes inscrites sur la liste d'attente sont prévenues en premier."
+      }
     ]
   },
   "trial": {
@@ -150,7 +206,11 @@
   "waitlist": {
     "eyebrow": "Liste d'attente",
     "title": "Soyez prévenu dès l'ouverture",
-    "points": ["Sans engagement et sans paiement", "Prévenu en premier à l'ouverture", "Ouvert à tous les niveaux d'expérience"],
+    "points": [
+      "Sans engagement et sans paiement",
+      "Prévenu en premier à l'ouverture",
+      "Ouvert à tous les niveaux d'expérience"
+    ],
     "namePlaceholder": "Nom et prénom",
     "emailPlaceholder": "E-mail",
     "phonePlaceholder": "Téléphone / WhatsApp (facultatif)",
