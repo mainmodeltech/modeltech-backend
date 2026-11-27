@@ -4,7 +4,8 @@
     "title": "Les compétences qui font gagner du temps.",
     "description": "Bootcamps en cohorte, coaching individuel, simulateur d'examen et formation à l'IA générative : en ligne, avec une séance en présentiel à Dakar par cohorte. Inscription, paiement et suivi gérés par Model Technologie.",
     "image": "/images/photos/cohorte-salle.jpg",
-    "imageAlt": "Apprenants attentifs pendant une séance de formation"
+    "imageAlt": "Apprenants attentifs pendant une séance de formation",
+    "slogan": "Cette fin d'année, décide d'investir sur toi : booste ta carrière et prends une formation avec nous."
   },
   "domains": {
     "eyebrow": "NOS DOMAINES",
@@ -137,5 +138,65 @@
         "text": "Prix nets : Model Technologie n'est pas assujettie à la TVA."
       }
     ]
+  },
+  "formats": {
+    "slug": "prompt-engineering-professionnels",
+    "title": "Prompt engineering : choisissez votre format",
+    "intro": "Des instructions utiles, fiables et réutilisables pour ChatGPT, Claude, Gemini ou Copilot : trois formats, selon votre niveau et votre rythme.",
+    "labels": {
+      "forWho": "Public conseillé",
+      "individual": "Particulier",
+      "earlyBird": "Early-bird",
+      "company": "Entreprise (groupe de 10 au plus)",
+      "recommended": "Recommandé"
+    },
+    "items": [
+      {
+        "name": "Express",
+        "schedule": "1 journée, ≈ 6 h 30, 6 ateliers",
+        "forWho": "Public déjà familier de l'IA",
+        "individual": "60 000 FCFA",
+        "earlyBird": "",
+        "company": "350 000 FCFA",
+        "recommended": false
+      },
+      {
+        "name": "Standard",
+        "schedule": "12 h : 6 séances de 2 h, 11 ateliers",
+        "forWho": "Tous profils, débutants compris",
+        "individual": "100 000 FCFA",
+        "earlyBird": "85 000 FCFA",
+        "company": "700 000 FCFA",
+        "recommended": true
+      },
+      {
+        "name": "Étalé",
+        "schedule": "4 demi-journées de 3 h, exercices entre les séances",
+        "forWho": "Équipes qui veulent des gains mesurés",
+        "individual": "110 000 FCFA",
+        "earlyBird": "",
+        "company": "800 000 FCFA",
+        "recommended": false
+      }
+    ],
+    "note": "Inscription individuelle d'un salarié en session ouverte : 125 000 FCFA. Support complet, modèle universel de prompt et grille qualité ; attestation après quiz et prompt métier validés."
+  },
+  "more": {
+    "title": "Et aussi : toute l'offre Model Technologie",
+    "coaching": {
+      "title": "Coaching individuel",
+      "text": "Un formateur pour vous seul, sur vos fichiers de travail, en séances en ligne enregistrées.",
+      "cta": "Voir le coaching"
+    },
+    "simulator": {
+      "title": "Simulateur d'examen PL-300",
+      "text": "Des examens blancs corrigés et notés pendant 2 mois, avec correction expliquée et score par domaine.",
+      "cta": "Découvrir le simulateur"
+    },
+    "companies": {
+      "title": "Entreprises, écoles et étudiants",
+      "text": "Inter-entreprise, intra-entreprise et Offre Campus, avec diagnostic gratuit et proposition chiffrée sous 72 h.",
+      "cta": "Voir les offres entreprises"
+    }
   }
 }

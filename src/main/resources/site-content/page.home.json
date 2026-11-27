@@ -1,6 +1,6 @@
 {
   "hero": {
-    "badgeOpen": "Prochaine cohorte — candidatures ouvertes · en ligne, une séance à Dakar",
+    "badgeOpen": "Prochaine cohorte le {start} · inscriptions ouvertes jusqu'au {deadline}",
     "badgeClosed": "Nouvelles cohortes chaque mois à partir de janvier 2027 · en ligne, une séance à Dakar",
     "titleMobile": {
       "before": "La data au service de",
@@ -21,7 +21,8 @@
     "quiz": {
       "label": "Pas sûr du parcours ? Faites le quiz en 5 questions",
       "href": "/orientation"
-    }
+    },
+    "slogan": "Cette fin d'année, décide d'investir sur toi : booste ta carrière et prends une formation avec nous."
   },
   "visual": {
     "imageAlt": "Apprenantes d'une cohorte Model Technologie travaillant ensemble sur un exercice, en salle à Dakar",
@@ -190,7 +191,7 @@
     "imageAlt": "Équipe d'une entreprise suivant une présentation de tableau de bord"
   },
   "closing": {
-    "title": "Prêt à gagner des heures chaque semaine ?",
+    "title": "Cette fin d'année, investis sur toi.",
     "description": "Candidatez à la prochaine cohorte ou écrivez-nous sur WhatsApp : réponse sous 24 h ouvrées.",
     "apply": "Candidater",
     "whatsapp": "WhatsApp",

@@ -7,9 +7,8 @@
 --   3) Vérifier avec la section finale, puis relire le site et le back-office.
 --
 -- Les formations existantes sont identifiées par leur adresse (slug) : /formations/power-bi-business-intelligence et
--- /formations/data-analyst-python-sql restent valides. Aucune cohorte (session) n'est créée : les dates des prochaines cohortes sont à valider
--- (« à partir de janvier 2027 »). Tant qu'aucune cohorte n'est ouverte, le site propose « Être prévenu ».
--- Les tarifs early-bird se saisissent par cohorte, dans le back-office (règle : paiement complet au moins 15 jours avant le démarrage).
+-- /formations/data-analyst-python-sql restent valides. La prochaine cohorte (5 janvier 2027, inscriptions jusqu'au 31 décembre 2026) est créée
+-- pour chaque formation (section 6) ; les cohortes suivantes se créent dans le back-office (Catalogue → Sessions).
 -- Exécution (local) : docker exec -i modeltech-backend-db-1 psql -U <utilisateur> -d <base> -v ON_ERROR_STOP=1 < docs/sql/catalogue-2027.sql
 
 BEGIN;
@@ -144,7 +143,7 @@ INSERT INTO bootcamps (slug, title, description, tagline, duration, audience, pr
 VALUES (
   'prompt-engineering-professionnels',
   'Prompt engineering pour professionnels',
-  'Des instructions utiles, fiables et réutilisables pour ChatGPT, Claude, Gemini ou Copilot. Trois formats : Express (1 journée, 60 000 FCFA), Standard (12 h en 6 séances de 2 h, 100 000 FCFA, early-bird 85 000 FCFA) et Étalé (4 demi-journées, 110 000 FCFA). Entreprises : 125 000 FCFA par participant en session ouverte, ou de 350 000 à 800 000 FCFA par groupe de 10. Animée par Aboubacar Cédric Zagba, spécialiste BI et ingénieur du prompt.',
+  'Des instructions utiles, fiables et réutilisables pour ChatGPT, Claude, Gemini ou Copilot. Animée par Aboubacar Cédric Zagba, spécialiste BI et ingénieur du prompt.',
   'Des prompts fiables et réutilisables',
   '12 h (format Standard)',
   'Managers, assistants, équipes RH, finance, commerciales, communication et data qui veulent gagner du temps sur leurs écrits, synthèses et analyses. Entreprises qui veulent cadrer l''usage de l''IA.',
@@ -175,7 +174,50 @@ VALUES (
 ON CONFLICT (slug) DO UPDATE SET
   title = EXCLUDED.title, description = EXCLUDED.description, tagline = EXCLUDED.tagline, duration = EXCLUDED.duration, audience = EXCLUDED.audience, prerequisites = EXCLUDED.prerequisites, price = EXCLUDED.price, price_amount = EXCLUDED.price_amount, benefits = EXCLUDED.benefits, category = EXCLUDED.category, tag = EXCLUDED.tag, icon_name = EXCLUDED.icon_name, color_key = EXCLUDED.color_key, featured = EXCLUDED.featured, published = EXCLUDED.published, display_order = EXCLUDED.display_order, domain_id = EXCLUDED.domain_id, level = EXCLUDED.level, format = EXCLUDED.format, certification_prep = EXCLUDED.certification_prep, target_roles = EXCLUDED.target_roles, profiles = EXCLUDED.profiles, tools = EXCLUDED.tools, curriculum = EXCLUDED.curriculum, outcomes = EXCLUDED.outcomes, certification = EXCLUDED.certification, is_deleted = false, updated_at = now();
 
--- 6) Formations liées (affichées en bas de la fiche)
+-- 6) Prochaine cohorte : 5 janvier 2027, inscriptions ouvertes jusqu'au 31 décembre 2026.
+-- Hypothèses à confirmer : la fin de chaque cohorte = début + durée totale annoncée ; early-bird jusqu'au 21 décembre 2026 (15 jours avant le démarrage) ;
+-- le Prompt engineering est ouvert à la même date (format Standard, sans date de fin).
+UPDATE bootcamp_sessions SET session_name = 'Cohorte du 5 janvier 2027', cohort_number = NULL, year = 2027, end_date = '2027-02-16', registration_deadline = '2026-12-31', max_participants = 10, is_full = false, status = 'OPEN', format = 'HYBRID', location = 'En ligne, une séance à Dakar', schedule = 'Live le samedi matin', price_override = NULL, price_override_amount = NULL, early_bird_price = '130 000 FCFA', early_bird_amount = 130000, early_bird_deadline = '2026-12-21', is_featured = true, published = true, is_deleted = false
+ WHERE start_date = '2027-01-05' AND bootcamp_id = (SELECT id FROM bootcamps WHERE slug = 'power-bi-business-intelligence');
+INSERT INTO bootcamp_sessions (bootcamp_id, session_name, cohort_number, year, start_date, end_date, registration_deadline, max_participants,
+                               current_participants, is_full, status, format, location, schedule, early_bird_price, early_bird_amount,
+                               early_bird_deadline, is_featured, published)
+SELECT b.id, 'Cohorte du 5 janvier 2027', NULL, 2027, '2027-01-05', '2027-02-16', '2026-12-31', 10, 0, false, 'OPEN', 'HYBRID',
+       'En ligne, une séance à Dakar', 'Live le samedi matin', '130 000 FCFA', 130000, '2026-12-21', true, true
+  FROM bootcamps b WHERE b.slug = 'power-bi-business-intelligence'
+   AND NOT EXISTS (SELECT 1 FROM bootcamp_sessions s WHERE s.bootcamp_id = b.id AND s.start_date = '2027-01-05' AND s.is_deleted = false);
+
+UPDATE bootcamp_sessions SET session_name = 'Cohorte du 5 janvier 2027', cohort_number = NULL, year = 2027, end_date = '2027-02-16', registration_deadline = '2026-12-31', max_participants = 10, is_full = false, status = 'OPEN', format = 'HYBRID', location = 'En ligne, une séance à Dakar', schedule = 'Live le samedi matin', price_override = NULL, price_override_amount = NULL, early_bird_price = '85 000 FCFA', early_bird_amount = 85000, early_bird_deadline = '2026-12-21', is_featured = false, published = true, is_deleted = false
+ WHERE start_date = '2027-01-05' AND bootcamp_id = (SELECT id FROM bootcamps WHERE slug = 'excel-automatisation-vba');
+INSERT INTO bootcamp_sessions (bootcamp_id, session_name, cohort_number, year, start_date, end_date, registration_deadline, max_participants,
+                               current_participants, is_full, status, format, location, schedule, early_bird_price, early_bird_amount,
+                               early_bird_deadline, is_featured, published)
+SELECT b.id, 'Cohorte du 5 janvier 2027', NULL, 2027, '2027-01-05', '2027-02-16', '2026-12-31', 10, 0, false, 'OPEN', 'HYBRID',
+       'En ligne, une séance à Dakar', 'Live le samedi matin', '85 000 FCFA', 85000, '2026-12-21', false, true
+  FROM bootcamps b WHERE b.slug = 'excel-automatisation-vba'
+   AND NOT EXISTS (SELECT 1 FROM bootcamp_sessions s WHERE s.bootcamp_id = b.id AND s.start_date = '2027-01-05' AND s.is_deleted = false);
+
+UPDATE bootcamp_sessions SET session_name = 'Cohorte du 5 janvier 2027', cohort_number = NULL, year = 2027, end_date = '2027-03-02', registration_deadline = '2026-12-31', max_participants = 10, is_full = false, status = 'OPEN', format = 'HYBRID', location = 'En ligne, une séance à Dakar', schedule = 'Live le samedi matin', price_override = NULL, price_override_amount = NULL, early_bird_price = '150 000 FCFA', early_bird_amount = 150000, early_bird_deadline = '2026-12-21', is_featured = false, published = true, is_deleted = false
+ WHERE start_date = '2027-01-05' AND bootcamp_id = (SELECT id FROM bootcamps WHERE slug = 'data-analyst-python-sql');
+INSERT INTO bootcamp_sessions (bootcamp_id, session_name, cohort_number, year, start_date, end_date, registration_deadline, max_participants,
+                               current_participants, is_full, status, format, location, schedule, early_bird_price, early_bird_amount,
+                               early_bird_deadline, is_featured, published)
+SELECT b.id, 'Cohorte du 5 janvier 2027', NULL, 2027, '2027-01-05', '2027-03-02', '2026-12-31', 10, 0, false, 'OPEN', 'HYBRID',
+       'En ligne, une séance à Dakar', 'Live le samedi matin', '150 000 FCFA', 150000, '2026-12-21', false, true
+  FROM bootcamps b WHERE b.slug = 'data-analyst-python-sql'
+   AND NOT EXISTS (SELECT 1 FROM bootcamp_sessions s WHERE s.bootcamp_id = b.id AND s.start_date = '2027-01-05' AND s.is_deleted = false);
+
+UPDATE bootcamp_sessions SET session_name = 'Cohorte du 5 janvier 2027', cohort_number = NULL, year = 2027, end_date = NULL, registration_deadline = '2026-12-31', max_participants = 10, is_full = false, status = 'OPEN', format = 'HYBRID', location = 'En ligne, une séance à Dakar', schedule = 'Séances de 2 h (format Standard)', price_override = NULL, price_override_amount = NULL, early_bird_price = '85 000 FCFA', early_bird_amount = 85000, early_bird_deadline = '2026-12-21', is_featured = false, published = true, is_deleted = false
+ WHERE start_date = '2027-01-05' AND bootcamp_id = (SELECT id FROM bootcamps WHERE slug = 'prompt-engineering-professionnels');
+INSERT INTO bootcamp_sessions (bootcamp_id, session_name, cohort_number, year, start_date, end_date, registration_deadline, max_participants,
+                               current_participants, is_full, status, format, location, schedule, early_bird_price, early_bird_amount,
+                               early_bird_deadline, is_featured, published)
+SELECT b.id, 'Cohorte du 5 janvier 2027', NULL, 2027, '2027-01-05', NULL, '2026-12-31', 10, 0, false, 'OPEN', 'HYBRID',
+       'En ligne, une séance à Dakar', 'Séances de 2 h (format Standard)', '85 000 FCFA', 85000, '2026-12-21', false, true
+  FROM bootcamps b WHERE b.slug = 'prompt-engineering-professionnels'
+   AND NOT EXISTS (SELECT 1 FROM bootcamp_sessions s WHERE s.bootcamp_id = b.id AND s.start_date = '2027-01-05' AND s.is_deleted = false);
+
+-- 7) Formations liées (affichées en bas de la fiche)
 INSERT INTO bootcamp_related (bootcamp_id, related_bootcamp_id)
 SELECT a.id, b.id FROM bootcamps a, bootcamps b
  WHERE (a.slug, b.slug) IN (
@@ -185,14 +227,15 @@ ON CONFLICT DO NOTHING;
 DELETE FROM bootcamp_related WHERE related_bootcamp_id IN (SELECT id FROM bootcamps WHERE slug = 'scrum-master-certifie-psm1')
                                 OR bootcamp_id IN (SELECT id FROM bootcamps WHERE slug = 'scrum-master-certifie-psm1');
 
--- 7) Simulateur PL-300 : un seul forfait, 35 000 FCFA, accès 2 mois
+-- 8) Simulateur PL-300 : un seul forfait, 35 000 FCFA, accès 2 mois
 -- À VALIDER avant la production : le nombre d'examens blancs (colonne exam_attempts) n'est pas précisé dans le catalogue ; il est conservé tel quel.
 UPDATE sim_plan SET name = 'Simulateur d''examen PL-300', price_xof = 35000, duration_days = 60 WHERE code = 'PRO';
 UPDATE sim_plan SET active = false WHERE code IN ('ESSENTIEL', 'PRO_COACHING');
 
--- 8) Vérification (après)
+-- 9) Vérification (après)
 SELECT slug, title, price, price_amount, published, featured, display_order FROM bootcamps WHERE is_deleted = false ORDER BY display_order;
 SELECT slug, name, coming_soon, visible FROM domains ORDER BY display_order;
 SELECT code, name, price_xof, duration_days, exam_attempts, active FROM sim_plan ORDER BY code;
+SELECT b.slug, s.session_name, s.start_date, s.registration_deadline, s.status, s.early_bird_price, s.early_bird_deadline FROM bootcamp_sessions s JOIN bootcamps b ON b.id = s.bootcamp_id WHERE s.is_deleted = false AND s.start_date >= current_date ORDER BY s.start_date, b.display_order;
 
 COMMIT;
