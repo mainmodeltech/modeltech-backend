@@ -3,7 +3,7 @@
     "badge": "Dakar, Sénégal · Depuis 2023",
     "titleBefore": "Former la génération data",
     "titleAccent": "d'Afrique de l'Ouest.",
-    "description": "Model Technologie est née d'un constat simple : les entreprises africaines avaient besoin de talents data locaux, formés sur des données réelles, avec un accès à l'emploi dès la sortie.",
+    "description": "Model Technologie est née d'un constat simple : les entreprises africaines ont besoin de professionnels capables de travailler leurs propres données, formés sur des cas réels et avec des formateurs praticiens.",
     "primary": {
       "label": "Nos formations",
       "href": "/formations"
@@ -18,16 +18,16 @@
         "label": "ans d'existence"
       },
       {
-        "value": "30+",
-        "label": "alumni formés"
+        "value": "50+",
+        "label": "alumni formés depuis 2023"
       },
       {
-        "value": "90%",
-        "label": "en poste en 3 mois"
+        "value": "10",
+        "label": "places maximum par cohorte"
       },
       {
-        "value": "02",
-        "label": "entreprises partenaires"
+        "value": "4 à 6",
+        "label": "semaines de cours par bootcamp"
       }
     ],
     "image": "/images/photos/cohorte-travail.jpg",
@@ -62,12 +62,12 @@
       {
         "year": "2025",
         "label": "Maturité",
-        "description": "30+ alumni en poste. Consolidation des acquis : structuration de l'équipe et des formateurs."
+        "description": "30+ alumni formés. Structuration de l'équipe et des formateurs."
       },
       {
         "year": "2026",
-        "label": "Référence régionale",
-        "description": "Ambition : devenir la référence data en Afrique francophone de l'Ouest. Expansion prévue."
+        "label": "Un catalogue élargi",
+        "description": "50+ alumni formés depuis 2023 ; coaching individuel, simulateur PL-300 et formation à l'IA générative rejoignent les bootcamps."
       }
     ]
   },
@@ -81,15 +81,15 @@
       },
       {
         "title": "Pragmatisme",
-        "description": "100% des exercices sont basés sur des données très proches de la réalité. Vous sortez avec un portfolio, pas juste un certificat."
+        "description": "Les exercices partent de cas métier et de données proches de la réalité. Vous sortez avec un livrable concret, pas juste un certificat."
       },
       {
         "title": "Proximité",
-        "description": "Des promotions volontairement limitées (10-20 apprenants) pour un suivi individualisé et une vraie communauté."
+        "description": "Des cohortes volontairement limitées à 10 participants, pour un suivi individualisé et une réponse du formateur sous 24 h ouvrées."
       },
       {
         "title": "Impact mesurable",
-        "description": "Nous mesurons notre succès au taux de placement de nos alumni et à l'impact concret sur les entreprises clientes."
+        "description": "Un projet réel par parcours ; pour les entreprises, un test avant et après et un rapport de progression au manager."
       }
     ]
   },
@@ -101,9 +101,9 @@
       {
         "initials": "LM",
         "color": "navy",
-        "name": "Lionnel",
+        "name": "Patrick Lionnel Dooko",
         "role": "Fondateur & Directeur",
-        "description": "Expert en data analytics avec plus de 10 ans d'expérience en banque et conseil en transformation digitale.",
+        "description": "Tech Lead dans un hub IT bancaire de l'UEMOA, enseignant au CESAG, à l'ESMT et à l'ISM.",
         "linkedin": "https://www.linkedin.com/in/lionnel-code/",
         "tags": [
           "Power BI",
@@ -141,13 +141,13 @@
         "initials": "CZ",
         "color": "navy-medium",
         "name": "Cédric ZAGBA",
-        "role": "Formateur Power BI & Excel",
-        "description": "Formateur principal du bootcamp Power BI avec une approche ultra-pratique.",
+        "role": "Formateur Power BI, Excel & IA générative",
+        "description": "Spécialiste BI et ingénieur du prompt. Formateur principal du bootcamp Power BI et de la formation Prompt engineering.",
         "linkedin": "https://www.linkedin.com/in/aboubacar-gohoun-c%C3%A9dric-zagba-89219616a/",
         "tags": [
           "Power BI",
           "DAX",
-          "Excel Avancé"
+          "Prompt engineering"
         ]
       },
       {
@@ -166,54 +166,54 @@
     ]
   },
   "partners": {
-    "label": "Entreprises qui font confiance à nos alumni",
+    "label": "Nos alumni travaillent chez",
     "items": [
       {
-        "name": "CESAG",
-        "sector": "Business School"
+        "name": "Wave",
+        "sector": ""
       },
       {
-        "name": "KPMG",
-        "sector": "Audit"
+        "name": "Sonatel",
+        "sector": ""
       },
       {
-        "name": "INTOUCH",
-        "sector": "Fintech"
+        "name": "SGBS",
+        "sector": ""
       },
       {
-        "name": "CETUD",
-        "sector": "Transport"
+        "name": "CGF Bourse",
+        "sector": ""
       },
       {
-        "name": "AFRIKA BANK",
-        "sector": "Banque"
+        "name": "BCEAO",
+        "sector": ""
       },
       {
-        "name": "SONATEL",
-        "sector": "Télécoms"
+        "name": "CETUD (BRT)",
+        "sector": ""
       },
       {
-        "name": "Forvis Mazars",
-        "sector": "Consulting"
-      },
-      {
-        "name": "WAVE",
-        "sector": "Fintech"
+        "name": "InTouch",
+        "sector": ""
       },
       {
         "name": "BDK",
-        "sector": "Banque"
+        "sector": ""
       },
       {
-        "name": "SGSN",
-        "sector": "Banque"
+        "name": "CBAO",
+        "sector": ""
+      },
+      {
+        "name": "CESAG",
+        "sector": ""
       }
     ]
   },
   "cta": {
     "eyebrow": "REJOIGNEZ L'AVENTURE",
     "title": "Prêt à transformer votre carrière ?",
-    "description": "Rejoignez les 30+ alumni qui ont déjà fait le saut. La prochaine promotion commence bientôt.",
+    "description": "Rejoignez les 50+ alumni qui ont déjà fait le saut. De nouvelles cohortes chaque mois à partir de janvier 2027.",
     "primary": {
       "label": "Voir les formations",
       "href": "/formations"

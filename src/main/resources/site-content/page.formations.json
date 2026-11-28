@@ -2,42 +2,47 @@
   "hero": {
     "eyebrow": "CATALOGUE DES FORMATIONS",
     "title": "Les compétences qui font gagner du temps.",
-    "description": "Formations dispensées par nos formateurs ou par des partenaires experts — inscription, paiement et suivi toujours gérés par Model Technologie.",
+    "description": "Bootcamps en cohorte, coaching individuel, simulateur d'examen et formation à l'IA générative : en ligne, avec une séance en présentiel à Dakar par cohorte. Inscription, paiement et suivi gérés par Model Technologie.",
     "image": "/images/photos/cohorte-salle.jpg",
-    "imageAlt": "Apprenants attentifs pendant une séance de formation"
+    "imageAlt": "Apprenants attentifs pendant une séance de formation",
+    "slogan": "Cette fin d'année, décide d'investir sur toi : booste ta carrière et prends une formation avec nous."
   },
   "domains": {
     "eyebrow": "NOS DOMAINES",
     "title": "Un domaine, plusieurs formations",
     "loading": "Chargement des formations…",
     "empty": "Aucune formation ne correspond à ces filtres.",
-    "partnerLine": "En partenariat · inscription et suivi par Model Technologie",
+    "partnerLine": "Inscription et suivi par Model Technologie",
     "internalLine": "Conçues et dispensées par Model Technologie"
   },
   "calendar": {
     "eyebrow": "CALENDRIER",
     "title": "Prochaines sessions",
-    "description": "Tous domaines confondus, par date."
+    "description": "Tous domaines confondus, par date. Nouvelles cohortes chaque mois à partir de janvier 2027."
   },
   "process": {
-    "eyebrow": "LE PARCOURS",
+    "eyebrow": "LA MÉTHODE",
     "title": "Comment ça se passe",
     "steps": [
       {
-        "title": "Candidature",
-        "description": "Remplissez le formulaire en quelques minutes."
-      },
-      {
         "title": "Test de positionnement",
-        "description": "Un court test pour valider votre niveau."
+        "description": "Gratuit, il vous oriente vers le bon parcours."
       },
       {
-        "title": "La formation",
-        "description": "Cohorte intensive, le soir et le week-end."
+        "title": "Cours vidéo à votre rythme",
+        "description": "30 à 50 h de vidéos, documents, exercices et quiz, accès 3 mois."
       },
       {
-        "title": "Projet & certificat",
-        "description": "Un projet final évalué par un jury."
+        "title": "Live du samedi matin",
+        "description": "2 h par semaine avec le formateur, enregistré."
+      },
+      {
+        "title": "Projet final",
+        "description": "15 jours, sur un cas métier ou vos données, avec un retour individuel."
+      },
+      {
+        "title": "Demo Day et certificat",
+        "description": "Présentation du projet, certificat vérifiable (LinkedIn)."
       }
     ]
   },
@@ -54,25 +59,144 @@
     "title": "Tout ce qu'il faut savoir",
     "items": [
       {
-        "question": "Comment fonctionnent les formations en partenariat ?",
-        "answer": "Le contenu et l'animation sont assurés par le partenaire ; l'inscription, le paiement et le suivi restent gérés par Model Technologie."
+        "question": "Je travaille à temps plein, est-ce compatible ?",
+        "answer": "Oui : vidéos à votre rythme et un seul live de 2 h le samedi matin, enregistré."
       },
       {
-        "question": "Compatible avec un emploi à temps plein ?",
-        "answer": "Oui — nos cohortes se déroulent le soir et le week-end."
+        "question": "Je suis débutant, par où commencer ?",
+        "answer": "Le test de positionnement vous oriente ; si votre niveau Excel est juste, commencez par le Coaching Excel."
       },
       {
-        "question": "Les frais d'examen sont-ils inclus ?",
-        "answer": "Cela dépend de la formation — le détail est indiqué sur chaque fiche formation."
+        "question": "Mon employeur peut-il payer ?",
+        "answer": "Oui : tarif entreprise avec convention, facture et attestation au nom de l'entreprise."
       },
       {
-        "question": "Mon employeur peut-il payer la formation ?",
-        "answer": "Oui, nous émettons un bon de commande / facture entreprise sur demande."
+        "question": "Le certificat est-il reconnu ?",
+        "answer": "Il atteste d'un projet réel et se vérifie en ligne. Pour une reconnaissance internationale, préparez la certification Microsoft PL-300."
       },
       {
-        "question": "Quels moyens de paiement acceptez-vous ?",
-        "answer": "Wave, Orange Money et virement bancaire."
+        "question": "Comment payer ?",
+        "answer": "Wave, Orange Money ou virement, et paiement en ligne via PayDunya ; paiement en deux fois possible pour les particuliers."
       }
     ]
+  },
+  "packs": {
+    "title": "Deux packs pour aller plus loin",
+    "note": "Non cumulables avec l'early-bird ; tarif entreprise sur devis.",
+    "insteadOf": "au lieu de",
+    "items": [
+      {
+        "name": "Pack Analyste Métier",
+        "includes": [
+          "Bootcamp Excel Automatisation (VBA)",
+          "Bootcamp Power BI"
+        ],
+        "price": "220 000 FCFA",
+        "instead": "250 000 FCFA"
+      },
+      {
+        "name": "Pack Data Complet",
+        "includes": [
+          "Bootcamp Power BI",
+          "Bootcamp Data Analyst Python & SQL"
+        ],
+        "price": "280 000 FCFA",
+        "instead": "325 000 FCFA"
+      }
+    ],
+    "option": {
+      "title": "Option : accompagnement à la certification Microsoft PL-300",
+      "price": "100 000 FCFA",
+      "text": "Inscription, préparation et suivi jusqu'à l'examen, avec le Bootcamp ou le Coaching Power BI. Le voucher d'examen Microsoft (83 USD) est refacturé à prix coûtant."
+    }
+  },
+  "terms": {
+    "title": "Modalités",
+    "items": [
+      {
+        "title": "Particuliers",
+        "text": "Paiement en deux fois possible : 60 % à l'inscription, 40 % avant la semaine 3."
+      },
+      {
+        "title": "Early-bird",
+        "text": "Paiement complet au moins 15 jours avant le démarrage, non cumulable avec les packs."
+      },
+      {
+        "title": "Entreprises",
+        "text": "50 % à la commande, 50 % à la fin de la formation."
+      },
+      {
+        "title": "Ouverture d'une cohorte",
+        "text": "À partir de 6 inscrits confirmés, 10 participants au maximum."
+      },
+      {
+        "title": "Live manqué",
+        "text": "Rattrapage sur l'enregistrement, sans séance de remplacement (sauf force majeure signalée 24 h avant)."
+      },
+      {
+        "title": "Prix",
+        "text": "Prix nets : Model Technologie n'est pas assujettie à la TVA."
+      }
+    ]
+  },
+  "formats": {
+    "slug": "prompt-engineering-professionnels",
+    "title": "Prompt engineering : choisissez votre format",
+    "intro": "Des instructions utiles, fiables et réutilisables pour ChatGPT, Claude, Gemini ou Copilot : trois formats, selon votre niveau et votre rythme.",
+    "labels": {
+      "forWho": "Public conseillé",
+      "individual": "Particulier",
+      "earlyBird": "Early-bird",
+      "company": "Entreprise (groupe de 10 au plus)",
+      "recommended": "Recommandé"
+    },
+    "items": [
+      {
+        "name": "Express",
+        "schedule": "1 journée, ≈ 6 h 30, 6 ateliers",
+        "forWho": "Public déjà familier de l'IA",
+        "individual": "60 000 FCFA",
+        "earlyBird": "",
+        "company": "350 000 FCFA",
+        "recommended": false
+      },
+      {
+        "name": "Standard",
+        "schedule": "12 h : 6 séances de 2 h, 11 ateliers",
+        "forWho": "Tous profils, débutants compris",
+        "individual": "100 000 FCFA",
+        "earlyBird": "85 000 FCFA",
+        "company": "700 000 FCFA",
+        "recommended": true
+      },
+      {
+        "name": "Étalé",
+        "schedule": "4 demi-journées de 3 h, exercices entre les séances",
+        "forWho": "Équipes qui veulent des gains mesurés",
+        "individual": "110 000 FCFA",
+        "earlyBird": "",
+        "company": "800 000 FCFA",
+        "recommended": false
+      }
+    ],
+    "note": "Inscription individuelle d'un salarié en session ouverte : 125 000 FCFA. Support complet, modèle universel de prompt et grille qualité ; attestation après quiz et prompt métier validés."
+  },
+  "more": {
+    "title": "Et aussi : toute l'offre Model Technologie",
+    "coaching": {
+      "title": "Coaching individuel",
+      "text": "Un formateur pour vous seul, sur vos fichiers de travail, en séances en ligne enregistrées.",
+      "cta": "Voir le coaching"
+    },
+    "simulator": {
+      "title": "Simulateur d'examen PL-300",
+      "text": "Des examens blancs corrigés et notés pendant 2 mois, avec correction expliquée et score par domaine.",
+      "cta": "Découvrir le simulateur"
+    },
+    "companies": {
+      "title": "Entreprises, écoles et étudiants",
+      "text": "Inter-entreprise, intra-entreprise et Offre Campus, avec diagnostic gratuit et proposition chiffrée sous 72 h.",
+      "cta": "Voir les offres entreprises"
+    }
   }
 }

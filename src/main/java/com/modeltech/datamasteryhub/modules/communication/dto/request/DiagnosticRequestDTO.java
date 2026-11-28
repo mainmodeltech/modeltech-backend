@@ -43,7 +43,7 @@ public class DiagnosticRequestDTO {
     @NotNull(message = "Le nombre de personnes à former est obligatoire")
     private PeopleCount peopleCount;
 
-    @Schema(description = "EXCEL_UPGRADE, POWER_BI_CUSTOM, DATA_PATH_CUSTOM ou UNDECIDED (« Je ne sais pas encore »)")
+    @Schema(description = "EXCEL_UPGRADE, POWER_BI_CUSTOM, DATA_PATH_CUSTOM, PROMPT_ENGINEERING ou UNDECIDED (« Je ne sais pas encore »)")
     @NotNull(message = "Le besoin principal est obligatoire")
     private TrainingNeed need;
 

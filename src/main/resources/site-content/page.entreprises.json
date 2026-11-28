@@ -2,7 +2,7 @@
   "hero": {
     "eyebrow": "ENTREPRISES & INSTITUTIONS",
     "title": "Rendez vos équipes autonomes sur la donnée.",
-    "description": "Des formations Excel et Power BI construites sur vos données, avec un diagnostic gratuit en amont.",
+    "description": "Un diagnostic gratuit de 45 minutes, une proposition chiffrée sous 72 h, puis des formations construites sur vos fichiers : Excel, Power BI, SQL et IA générative. Convention, facture et attestation au nom de l'entreprise.",
     "primary": {
       "label": "Demander un diagnostic gratuit",
       "href": "#diagnostic"
@@ -67,65 +67,69 @@
     },
     "items": [
       {
-        "title": "Mise à niveau Excel",
-        "tagline": "Un socle solide pour toute l'équipe",
-        "description": "Remise à niveau collective avec test de positionnement en amont pour adapter le contenu.",
-        "public": "Toute l'équipe",
-        "format": "Présentiel ou hybride",
-        "duration": "2 à 3 jours",
+        "title": "Inter-entreprise",
+        "tagline": "Vos salariés dans nos cohortes",
+        "description": "Vos collaborateurs suivent nos bootcamps en cohorte, avec un tarif entreprise dégressif.",
+        "public": "Un à plusieurs salariés",
+        "format": "En ligne, une séance à Dakar par cohorte",
+        "duration": "4 à 6 semaines + projet",
+        "price": "À partir de 125 000 FCFA par participant",
         "features": [
-          "Test de positionnement",
-          "Exercices sur vos propres fichiers",
-          "Support après formation"
+          "Excel VBA 125 000 · Power BI 190 000 · Data Analyst 220 000 FCFA par participant",
+          "-10 % dès 5 participants, -15 % dès 10",
+          "Convention de formation, facture au nom de l'entreprise, feuille de présence, attestation",
+          "Rapport de progression · paiement 50 % à la commande, 50 % à la fin"
         ]
       },
       {
-        "title": "Power BI sur mesure",
-        "tagline": "Des tableaux de bord sur vos données",
-        "description": "Formation construite directement sur vos sources de données et vos cas d'usage métier.",
-        "public": "Équipes data/finance",
-        "format": "Présentiel ou distanciel",
-        "duration": "3 à 5 jours",
+        "title": "Intra-entreprise",
+        "tagline": "Un programme dédié, sur vos fichiers",
+        "description": "Un programme construit pour votre équipe, chez vous à Dakar ou à distance, avec test avant et après.",
+        "public": "Jusqu'à 10 participants (15 au maximum)",
+        "format": "Dans vos locaux à Dakar ou à distance",
+        "duration": "De 1 à 6 jours",
+        "price": "350 000 FCFA la journée à distance · 450 000 FCFA en présentiel",
         "features": [
-          "Modélisation sur vos données",
-          "DAX et Power Query",
-          "Dashboards livrés en fin de formation"
+          "Accès à la plateforme 3 mois par participant, supports, attestation",
+          "Test avant et après, rapport de progression au manager",
+          "Séance de suivi de 2 h, un mois plus tard",
+          "Adaptation à vos données et outils : forfait unique de 150 000 FCFA"
         ]
       },
       {
-        "title": "Parcours data sur mesure",
-        "tagline": "Un programme multi-outils complet",
-        "description": "Un parcours combinant Excel, SQL, Python et Power BI selon les besoins de vos équipes.",
-        "public": "Profils mixtes",
-        "format": "Sur plusieurs semaines",
-        "duration": "Sur devis",
+        "title": "Offre Campus",
+        "tagline": "Étudiants en fin de cycle, par groupe",
+        "description": "Les parcours Power BI ou Data Analyst Python & SQL pour un groupe d'étudiants inscrits ensemble par leur école, leur BDE, un club ou une association.",
+        "public": "10 étudiants minimum",
+        "format": "Cohorte, contenu identique au parcours standard",
+        "duration": "6 à 8 semaines",
+        "price": "90 000 FCFA par étudiant",
         "features": [
-          "Programme conçu avec vous",
-          "Suivi pédagogique dédié",
-          "Projets réels fil rouge"
+          "Paiement encaissé par l'interlocuteur, en 2 fois maximum, avant le démarrage",
+          "Pas de remise supplémentaire, pas de paiement ni de report individuel"
         ]
       }
     ]
   },
   "method": {
     "eyebrow": "NOTRE MÉTHODE",
-    "title": "Du diagnostic au suivi à 30 jours.",
+    "title": "Du diagnostic au suivi à un mois.",
     "steps": [
       {
         "title": "Diagnostic gratuit",
-        "description": "Un échange pour comprendre vos outils et vos besoins."
+        "description": "45 minutes avec le manager ou la DRH, et un test de positionnement."
       },
       {
-        "title": "Programme sur vos données",
-        "description": "Un contenu construit sur vos cas d'usage réels."
+        "title": "Proposition chiffrée",
+        "description": "Sous 72 h, adaptée à vos outils et à votre calendrier."
       },
       {
-        "title": "Formation",
-        "description": "Sessions animées par nos formateurs certifiés."
+        "title": "Formation et rapport",
+        "description": "Test avant et après, rapport de progression au manager."
       },
       {
-        "title": "Suivi à 30 jours",
-        "description": "Un point pour consolider les acquis."
+        "title": "Suivi à un mois",
+        "description": "Une séance de suivi de 2 h offerte, pour les formations en intra."
       }
     ]
   },
@@ -146,7 +150,8 @@
     "title": "Parlons de votre équipe.",
     "points": [
       "Sans engagement",
-      "Adapté à vos outils",
+      "45 minutes avec le manager ou la DRH",
+      "Proposition chiffrée sous 72 h",
       "Facturation entreprise"
     ],
     "namePlaceholder": "Awa Ndiaye",
@@ -158,10 +163,40 @@
     "needPlaceholder": "Besoin principal",
     "contextPlaceholder": "Outils utilisés, difficultés, échéance…",
     "submitLabel": "Demander mon diagnostic gratuit",
-    "note": "Nous vous recontactons sous 48h ouvrées.",
+    "note": "Nous vous recontactons sous 24 h ouvrées.",
     "successTitle": "Demande envoyée !",
-    "successText": "Nous vous recontactons sous 48h ouvrées.",
+    "successText": "Nous vous recontactons sous 24 h ouvrées.",
     "image": "/images/photos/picture-3.jpg",
     "imageAlt": "Des collaborateurs échangeant autour de leurs indicateurs"
+  },
+  "programs": {
+    "title": "Programmes types en intra",
+    "note": "Prix indicatifs pour 10 personnes à distance ; adaptation à vos données en option.",
+    "items": [
+      {
+        "name": "Socle Excel commun",
+        "content": "Un groupe par niveau, après un test de positionnement.",
+        "duration": "2 jours par niveau",
+        "price": "700 000 FCFA par niveau"
+      },
+      {
+        "name": "Power BI pour les métiers",
+        "content": "Power Query, modélisation, DAX, publication, sur vos rapports.",
+        "duration": "4 jours",
+        "price": "1 400 000 FCFA"
+      },
+      {
+        "name": "De la donnée à la décision",
+        "content": "SQL, analyse et restitution Power BI, avec un projet réel de l'équipe.",
+        "duration": "6 jours",
+        "price": "2 100 000 FCFA"
+      },
+      {
+        "name": "Prompt engineering",
+        "content": "Formats Express, Standard ou Étalé.",
+        "duration": "1 à 2 jours",
+        "price": "350 000 à 800 000 FCFA"
+      }
+    ]
   }
 }
