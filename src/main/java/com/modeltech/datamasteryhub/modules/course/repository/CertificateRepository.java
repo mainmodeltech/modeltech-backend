@@ -26,9 +26,13 @@ public interface CertificateRepository extends SoftDeleteRepository<Certificate,
 
     List<Certificate> findAllByBootcampIdAndLearnerIdInAndStatusAndIsDeletedFalse(UUID bootcampId, Collection<UUID> learnerIds, String status);
 
+    /** Certificats saisis à la main pour un même nom et une même formation (détection du double envoi). */
+    List<Certificate> findAllByManualEntryTrueAndRecipientNameIgnoreCaseAndFormationTitleIgnoreCaseAndStatusAndIsDeletedFalse(
+            String recipientName, String formationTitle, String status);
+
     @Query(value = """
             SELECT c FROM Certificate c
-            JOIN FETCH c.learner
+            LEFT JOIN FETCH c.learner
             WHERE c.isDeleted = false AND (:status IS NULL OR c.status = :status)
             """,
             countQuery = "SELECT count(c) FROM Certificate c WHERE c.isDeleted = false AND (:status IS NULL OR c.status = :status)")

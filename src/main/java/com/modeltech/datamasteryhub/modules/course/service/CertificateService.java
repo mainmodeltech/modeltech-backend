@@ -26,6 +26,12 @@ public interface CertificateService {
     CertificatePayloads.AdminCertificate issueManually(UUID sessionId, UUID learnerId, CertificatePayloads.IssueRequest request,
                                                        String actorEmail, Collection<String> actorRoles);
 
+    /**
+     * Délivre un certificat saisi à la main, sans compte apprenant ni formation du catalogue (cohorte terminée hors suivi, par exemple).
+     * Aucune condition n'est vérifiée : l'appelant doit détenir le droit de dérogation. Valide aussitôt, aucun e-mail.
+     */
+    CertificatePayloads.AdminCertificate issueManual(CertificatePayloads.ManualIssueRequest request, String actorEmail);
+
     CertificatePayloads.AdminCertificate revoke(String publicId, String reason, String actorEmail);
 
     /** Valide un certificat « à valider » : il devient visible pour l'apprenant et lui est envoyé par e-mail. */

@@ -11,6 +11,7 @@ import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -37,12 +38,14 @@ public class Certificate extends BaseEntity {
     @Column(name = "public_id", nullable = false, updatable = false, length = 40)
     private String publicId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "learner_id", nullable = false, updatable = false)
+    /** Vide pour un certificat saisi à la main ({@link #manualEntry}) : la personne n'a pas de compte. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "learner_id", updatable = false)
     private Learner learner;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "bootcamp_id", nullable = false, updatable = false)
+    /** Vide pour un certificat saisi à la main : la formation n'est pas forcément au catalogue. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "bootcamp_id", updatable = false)
     private Bootcamp bootcamp;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -61,6 +64,17 @@ public class Certificate extends BaseEntity {
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(columnDefinition = "text[]", updatable = false)
     private List<String> skills;
+
+    /** Début de la formation, imprimé sur le certificat (avec la fin : les deux ou aucune). */
+    @Column(name = "period_start", updatable = false)
+    private LocalDate periodStart;
+
+    @Column(name = "period_end", updatable = false)
+    private LocalDate periodEnd;
+
+    /** Saisi à la main par l'équipe, sans compte apprenant ni formation du catalogue : jamais d'e-mail, pas de lien avec l'espace apprenant. */
+    @Column(name = "manual_entry", nullable = false, updatable = false)
+    private boolean manualEntry;
 
     @Column(name = "includes_project", nullable = false, updatable = false)
     private boolean includesProject;

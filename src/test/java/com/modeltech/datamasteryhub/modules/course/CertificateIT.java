@@ -381,6 +381,140 @@ class CertificateIT extends AbstractIntegrationTest {
     }
 
 
+    // ── Certificat saisi à la main (personne absente de la base) ─────
+
+    private static final String MANUAL = "/api/v1/admin/certificates/manual";
+
+    private static String manualBody(String name, String extra) {
+        return "{\"recipientName\":\"" + name + "\",\"formationTitle\":\"Power BI — Data Analyst\",\"durationLabel\":\"6 semaines, 48 h\""
+                + (extra.isEmpty() ? "" : "," + extra) + "}";
+    }
+
+    @Test
+    void manualEntry_issuesAValidCertificateForSomeoneWhoIsNotInTheDatabase_withoutAnyEmail() throws Exception {
+        String body = manualBody("Fatou Sow", "\"periodStart\":\"2026-10-05\",\"periodEnd\":\"2026-11-13\",\"issuedOn\":\"2026-11-20\","
+                + "\"skills\":[\"modélisation\",\"DAX\"],\"includesProject\":true,\"trainerName\":\"Moussa Fall\"");
+
+        JsonNode created = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.status").value("VALID"))
+                .andExpect(jsonPath("$.data.manual").value(true))
+                .andExpect(jsonPath("$.data.learnerName").value("Fatou Sow"))
+                .andExpect(jsonPath("$.data.issuedBy").value("staff@test.local")));
+        String publicId = created.at("/data/publicId").asText();
+        assertThat(publicId).matches(ID_FORMAT).startsWith("MT-2026-");
+        assertThat(created.at("/data/learnerId").isNull()).isTrue();
+        assertThat(created.at("/data/learnerEmail").isNull()).isTrue();
+        assertThat(created.at("/data/periodStart").asText()).isEqualTo("2026-10-05");
+        assertThat(created.at("/data/linkedInUrl").asText()).contains("certId=" + publicId).contains("issueMonth=11").contains("issueYear=2026");
+        assertThat(created.at("/data/verifyUrl").asText()).endsWith("/certificats/" + publicId);
+
+        Certificate saved = certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow();
+        assertThat(saved.isManualEntry()).isTrue();
+        assertThat(saved.getLearner()).isNull();
+        assertThat(saved.getBootcamp()).isNull();
+        assertThat(saved.getSkills()).containsExactly("modélisation", "DAX");
+        assertThat(saved.getSignatoryName()).isEqualTo("Patrick Lionnel DOOKO");
+        assertThat(saved.getTrainerName()).isEqualTo("Moussa Fall");
+        assertThat(saved.getIssuedAt().toLocalDate()).isEqualTo(LocalDate.of(2026, 11, 20));
+        assertThat(applicationEvents.stream(CertificateIssuedEvent.class)).as("personne à prévenir : aucun e-mail").isEmpty();
+
+        // Vérifiable tout de suite (LinkedIn), avec sa période, sans donnée personnelle ; PDF réel
+        mockMvc.perform(get("/api/v1/certificates/" + publicId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("VALID"))
+                .andExpect(jsonPath("$.data.recipientName").value("Fatou Sow"))
+                .andExpect(jsonPath("$.data.periodStart").value("2026-10-05"))
+                .andExpect(jsonPath("$.data.periodEnd").value("2026-11-13"));
+        byte[] pdf = mockMvc.perform(get("/api/v1/certificates/" + publicId + "/pdf")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+
+        // La liste du back-office (jointure externe) l'affiche malgré l'absence de compte
+        JsonNode list = json(mockMvc.perform(get("/api/v1/admin/certificates").param("status", "VALID").with(staff("PEDAGOGY"))).andExpect(status().isOk()));
+        assertThat(list.at("/data/0/publicId").asText()).isEqualTo(publicId);
+        assertThat(list.at("/data/0/manual").asBoolean()).isTrue();
+    }
+
+    @Test
+    void manualEntry_isReservedToTheOverrideRight() throws Exception {
+        String body = manualBody("Fatou Sow", "");
+        mockMvc.perform(post(MANUAL).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(MANUAL).with(staff("TRAINER")).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mockMvc.perform(post(MANUAL).with(staff("EDITOR")).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        // Délivrer des certificats ne suffit pas : sans condition vérifiée, il faut le droit de dérogation
+        var manageOnly = TestAuth.withPermissions("manage-only@test.local", Permission.CERTIFICATES_MANAGE, Permission.CERTIFICATES_VIEW);
+        mockMvc.perform(post(MANUAL).with(manageOnly).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        assertThat(certificateRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void manualEntry_refusesIncompleteOrImpossibleInput() throws Exception {
+        String[] invalid = {
+                manualBody("   ", ""),                                                                              // nom vide
+                "{\"recipientName\":\"Fatou Sow\"}",                                                                // formation absente
+                manualBody("Fatou Sow", "\"periodStart\":\"2026-10-05\""),                                        // période incomplète
+                manualBody("Fatou Sow", "\"periodStart\":\"2026-11-13\",\"periodEnd\":\"2026-10-05\""),          // fin avant le début
+                manualBody("Fatou Sow", "\"issuedOn\":\"" + LocalDate.now().plusDays(2) + "\""),                  // délivré dans le futur
+                manualBody("Fatou Sow", "\"skills\":[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\"]"),               // 7 compétences
+                manualBody("Ŋdiaye Sow", ""),                                                                       // caractère que la police ne sait pas dessiner
+        };
+        for (String body : invalid) {
+            mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(certificateRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void manualEntry_cleansTheInput_andFallsBackToTodayAndToAnEmptyPeriod() throws Exception {
+        JsonNode created = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("  Awa   Ndiaye ", "\"skills\":[\"DAX\",\"  \"]")))
+                .andExpect(status().isCreated()));
+        assertThat(created.at("/data/learnerName").asText()).isEqualTo("Awa Ndiaye");
+        assertThat(created.at("/data/periodStart").isNull()).isTrue();
+        assertThat(created.at("/data/issuedAt").asText()).startsWith(LocalDate.now().toString());
+        Certificate saved = certificateRepository.findByPublicIdAndIsDeletedFalse(created.at("/data/publicId").asText()).orElseThrow();
+        assertThat(saved.getSkills()).containsExactly("DAX");
+    }
+
+    @Test
+    void manualEntry_refusesTheSameCertificateTwice_untilItIsRevoked() throws Exception {
+        String body = manualBody("Fatou Sow", "\"periodStart\":\"2026-10-05\",\"periodEnd\":\"2026-11-13\"");
+        String first = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())).at("/data/publicId").asText();
+
+        mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(body.replace("Fatou Sow", "FATOU SOW")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString(first)));
+        // Une autre période est une autre formation suivie
+        mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Fatou Sow", "\"periodStart\":\"2027-01-05\",\"periodEnd\":\"2027-02-12\"")))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/admin/certificates/" + first + "/revoke").with(staff("PEDAGOGY"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Nom mal orthographié\"}")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/certificates/" + first)).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("REVOKED"));
+        mockMvc.perform(get("/api/v1/certificates/" + first + "/pdf")).andExpect(status().isGone());
+        mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void manualEntry_hasNoAccountToEmail_soResendIsRefusedClearly_andOldDatesKeepTheirYear() throws Exception {
+        JsonNode created = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Fatou Sow", "\"issuedOn\":\"2025-12-20\"")))
+                .andExpect(status().isCreated()));
+        String publicId = created.at("/data/publicId").asText();
+        assertThat(publicId).startsWith("MT-2025-");
+        assertThat(created.at("/data/linkedInUrl").asText()).contains("issueYear=2025").contains("issueMonth=12");
+
+        mockMvc.perform(post("/api/v1/admin/certificates/" + publicId + "/resend").with(staff("PEDAGOGY")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("saisi à la main")));
+        certificateService.notifyIssued(publicId);   // appelé par l'écouteur d'événements : sans compte, il ne fait rien
+        verify(notificationService, org.mockito.Mockito.never()).sendCertificateReadyEmail(org.mockito.ArgumentMatchers.any());
+    }
+
     /** Le formateur « staff@test.local » (rôle TRAINER) est celui de la session. */
     private void assignTrainer(String email) {
         com.modeltech.datamasteryhub.modules.auth.entity.AdminUser trainer = new com.modeltech.datamasteryhub.modules.auth.entity.AdminUser();
