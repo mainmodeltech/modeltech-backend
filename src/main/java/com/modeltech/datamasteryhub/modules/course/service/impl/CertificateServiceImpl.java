@@ -40,6 +40,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.text.Normalizer;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -52,6 +53,8 @@ public class CertificateServiceImpl implements CertificateService {
 
     private static final String SYSTEM = "système";
     private static final String ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // sans 0/O/1/I : lisible à voix haute
+    /** Jeu de caractères de la police du PDF (Helvetica, WinAnsi) : un caractère hors de ce jeu ne s'imprimerait pas. */
+    private static final java.nio.charset.Charset PRINTABLE = java.nio.charset.Charset.forName("windows-1252");
     private static final Set<String> STOP_WORDS = Set.of("de", "du", "des", "la", "le", "les", "et", "au", "aux",
             "pour", "en", "sur", "un", "une", "ses", "son", "avec", "dans", "par");
 
@@ -159,12 +162,74 @@ public class CertificateServiceImpl implements CertificateService {
         return toAdmin(certificate);
     }
 
+    /**
+     * Délivre un certificat sans passer par un compte apprenant : la personne et la formation sont saisies, rien n'est vérifié.
+     * Valide tout de suite (le lien de vérification se partage aussitôt) ; aucun e-mail, faute de compte.
+     */
+    @Override
+    @Transactional
+    public CertificatePayloads.AdminCertificate issueManual(CertificatePayloads.ManualIssueRequest request, String actorEmail) {
+        String name = printable(request.getRecipientName(), "Le nom");
+        String title = printable(request.getFormationTitle(), "La formation");
+        String duration = optionalPrintable(request.getDurationLabel(), "La durée");
+        String trainer = optionalPrintable(request.getTrainerName(), "Le nom du formateur");
+        List<String> skills = request.getSkills() == null ? List.of()
+                : request.getSkills().stream().filter(s -> s != null && !s.isBlank()).map(s -> printable(s, "Une compétence")).toList();
+
+        LocalDate start = request.getPeriodStart();
+        LocalDate end = request.getPeriodEnd();
+        if ((start == null) != (end == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indiquez le début et la fin de la période, ou aucune des deux.");
+        }
+        if (start != null && end.isBefore(start)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fin de la période ne peut pas précéder son début.");
+        }
+
+        // Garde-fou contre le double envoi : le même nom, la même formation et la même période ne se délivrent qu'une fois
+        certificateRepository.findAllByManualEntryTrueAndRecipientNameIgnoreCaseAndFormationTitleIgnoreCaseAndStatusAndIsDeletedFalse(
+                        name, title, Certificate.VALID).stream()
+                .filter(existing -> Objects.equals(existing.getPeriodStart(), start) && Objects.equals(existing.getPeriodEnd(), end))
+                .findFirst().ifPresent(existing -> {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Un certificat identique existe déjà (" + existing.getPublicId()
+                            + "). Révoquez-le d'abord si vous voulez le délivrer de nouveau.");
+                });
+
+        LocalDateTime issuedAt = request.getIssuedOn() == null ? LocalDateTime.now() : request.getIssuedOn().atTime(12, 0);
+        Certificate c = new Certificate();
+        c.setPublicId(nextPublicId(codeFromTitle(title), issuedAt));
+        c.setManualEntry(true);
+        c.setRecipientName(name);
+        c.setFormationTitle(title);
+        c.setDurationLabel(duration);
+        c.setPeriodStart(start);
+        c.setPeriodEnd(end);
+        c.setSkills(skills.stream().limit(6).toList());
+        c.setIncludesProject(Boolean.TRUE.equals(request.getIncludesProject()));
+        c.setSignatoryName(signatoryName);
+        c.setSignatoryTitle(signatoryTitle);
+        c.setTrainerName(trainer);
+        c.setIssuedAt(issuedAt);
+        c.setEligibleAt(issuedAt);
+        c.setIssuedBy(actorEmail);
+        c.setStatus(Certificate.VALID);
+        Certificate saved = certificateRepository.save(c);
+
+        log.info("Certificat {} délivré par saisie manuelle à {} pour « {} » ({})", saved.getPublicId(), name, title, actorEmail);
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("saisie", "manuelle, sans compte apprenant");
+        if (start != null) details.put("période", start + " → " + end);
+        audit.record(AuditAction.CERTIFICATE_ISSUED, "Certificate", saved.getPublicId(),
+                "Certificat " + saved.getPublicId() + " délivré par saisie manuelle à " + name + " pour « " + title + " »",
+                details, AuditFlag.OVERRIDE);
+        return toAdmin(saved);
+    }
+
     /** Photographie les informations du certificat, lui attribue son numéro et programme l'e-mail après validation de la transaction. */
     private Certificate issue(Learner learner, Bootcamp bootcamp, BootcampSession session, boolean includesProject,
                               String issuedBy, boolean forced, String forceReason, boolean pending) {
         LocalDateTime now = LocalDateTime.now();
         Certificate c = new Certificate();
-        c.setPublicId(nextPublicId(bootcamp, now));
+        c.setPublicId(nextPublicId(formationCode(bootcamp), now));
         c.setLearner(learner);
         c.setBootcamp(bootcamp);
         c.setSession(session);
@@ -260,6 +325,10 @@ public class CertificateServiceImpl implements CertificateService {
     public void resend(String publicId) {
         Certificate c = requireByPublicId(publicId);
         if (!c.isValid()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce certificat est révoqué.");
+        if (c.getLearner() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce certificat a été saisi à la main : il n'est lié à aucun compte, aucun e-mail ne peut partir. Partagez son lien de vérification.");
+        }
         notifyIssued(publicId);
     }
 
@@ -283,6 +352,8 @@ public class CertificateServiceImpl implements CertificateService {
                 .recipientName(c.getRecipientName())
                 .formationTitle(c.getFormationTitle())
                 .durationLabel(c.getDurationLabel())
+                .periodStart(c.getPeriodStart())
+                .periodEnd(c.getPeriodEnd())
                 .skills(c.getSkills())
                 .includesProject(c.isIncludesProject())
                 .issuedAt(c.getIssuedAt())
@@ -329,6 +400,7 @@ public class CertificateServiceImpl implements CertificateService {
     public void notifyIssued(String publicId) {
         Certificate c = requireByPublicId(publicId);
         Learner learner = c.getLearner();
+        if (learner == null) return;   // saisi à la main : personne à prévenir
         notificationService.sendCertificateReadyEmail(new CertificateNotice(
                 learner.getEmail(), learner.getFirstName(), c.getFormationTitle(), c.getPublicId(),
                 verifyUrl(c.getPublicId()), linkedInUrl(c), render(c)));
@@ -372,7 +444,7 @@ public class CertificateServiceImpl implements CertificateService {
         return new CertificatePdfGenerator.CertificateDocument(
                 c.getPublicId(), c.getRecipientName(), c.getFormationTitle(), c.getDurationLabel(),
                 c.getSkills(), c.isIncludesProject(), c.getSignatoryName(), c.getSignatoryTitle(),
-                c.getTrainerName(), c.getIssuedAt(), verifyUrl(c.getPublicId()));
+                c.getTrainerName(), c.getIssuedAt(), verifyUrl(c.getPublicId()), c.getPeriodStart(), c.getPeriodEnd());
     }
 
     private String verifyUrl(String publicId) {
@@ -395,11 +467,11 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     /** {@code MT-2026-VBA-00042-K7QX} : suite continue, code de la formation, suffixe aléatoire (empêche d'énumérer les certificats). */
-    private String nextPublicId(Bootcamp bootcamp, LocalDateTime now) {
+    private String nextPublicId(String formationCode, LocalDateTime now) {
         Long number = jdbc.queryForObject("SELECT nextval('certificate_number_seq')", Long.class);
         StringBuilder suffix = new StringBuilder();
         for (int i = 0; i < 4; i++) suffix.append(ID_ALPHABET.charAt(random.nextInt(ID_ALPHABET.length())));
-        return "%s-%d-%s-%05d-%s".formatted(idPrefix, now.getYear(), formationCode(bootcamp), number, suffix);
+        return "%s-%d-%s-%05d-%s".formatted(idPrefix, now.getYear(), formationCode, number, suffix);
     }
 
     /** Code saisi sur la formation, sinon un mot en majuscules du titre (VBA, SQL…), sinon les initiales des premiers mots. */
@@ -407,7 +479,12 @@ public class CertificateServiceImpl implements CertificateService {
         if (bootcamp.getCertificateCode() != null && !bootcamp.getCertificateCode().isBlank()) {
             return bootcamp.getCertificateCode();
         }
-        String ascii = Normalizer.normalize(bootcamp.getTitle() == null ? "" : bootcamp.getTitle(), Normalizer.Form.NFD)
+        return codeFromTitle(bootcamp.getTitle());
+    }
+
+    /** Code déduit d'un intitulé : un mot en majuscules (VBA, SQL…), sinon les initiales des premiers mots. */
+    String codeFromTitle(String title) {
+        String ascii = Normalizer.normalize(title == null ? "" : title, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "");
         List<String> words = Arrays.stream(ascii.split("[^A-Za-z0-9]+")).filter(w -> w.length() >= 2).toList();
         Optional<String> acronym = words.stream().filter(w -> w.length() >= 3 && w.length() <= 6 && w.equals(w.toUpperCase(Locale.ROOT))
@@ -418,14 +495,33 @@ public class CertificateServiceImpl implements CertificateService {
         return initials.length() >= 2 ? initials : "FOR";
     }
 
+    /** Texte imprimé dans le PDF : nettoyé des espaces en trop et limité aux caractères que la police du certificat sait dessiner. */
+    private static String printable(String value, String label) {
+        String text = value == null ? "" : value.trim().replaceAll("\\s+", " ");
+        if (text.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + " est obligatoire.");
+        if (!PRINTABLE.newEncoder().canEncode(text) || text.chars().anyMatch(Character::isISOControl)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    label + " contient un caractère que le certificat ne sait pas imprimer. Utilisez des lettres latines (accents acceptés).");
+        }
+        return text;
+    }
+
+    private static String optionalPrintable(String value, String label) {
+        return value == null || value.isBlank() ? null : printable(value, label);
+    }
+
     private CertificatePayloads.AdminCertificate toAdmin(Certificate c) {
         return CertificatePayloads.AdminCertificate.builder()
                 .id(c.getId())
                 .publicId(c.getPublicId())
-                .learnerId(c.getLearner().getId())
+                .learnerId(c.getLearner() != null ? c.getLearner().getId() : null)
                 .learnerName(c.getRecipientName())
-                .learnerEmail(c.getLearner().getEmail())
-                .formationId(c.getBootcamp().getId())
+                .learnerEmail(c.getLearner() != null ? c.getLearner().getEmail() : null)
+                .formationId(c.getBootcamp() != null ? c.getBootcamp().getId() : null)
+                .manual(c.isManualEntry())
+                .periodStart(c.getPeriodStart())
+                .periodEnd(c.getPeriodEnd())
+                .linkedInUrl(c.isValid() ? linkedInUrl(c) : null)
                 .formationTitle(c.getFormationTitle())
                 .sessionId(c.getSession() != null ? c.getSession().getId() : null)
                 .sessionName(c.getSession() != null ? c.getSession().getSessionName() : null)

@@ -59,7 +59,7 @@ public enum Permission {
     SESSIONS_ASSIGN("Pédagogie", "Affecter un formateur à une session"),
     CERTIFICATES_VIEW("Pédagogie", "Voir les certificats"),
     CERTIFICATES_MANAGE("Pédagogie", "Délivrer, renvoyer ou révoquer un certificat"),
-    CERTIFICATES_OVERRIDE("Pédagogie", "Délivrer un certificat par dérogation (conditions non remplies)"),
+    CERTIFICATES_OVERRIDE("Pédagogie", "Délivrer un certificat par dérogation (conditions non remplies) ou saisi à la main (sans compte apprenant)"),
     SCOPE_ALL_SESSIONS("Portée", "Accéder à toutes les sessions (sinon : seulement celles qui vous sont confiées)"),
     SCOPE_ALL_FORMATIONS("Portée", "Éditer toutes les formations (sinon : seulement celles de votre organisme)"),
 

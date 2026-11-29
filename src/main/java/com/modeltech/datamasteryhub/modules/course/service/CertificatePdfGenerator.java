@@ -25,6 +25,7 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -50,7 +51,18 @@ public class CertificatePdfGenerator {
             String signatoryTitle,
             String trainerName,
             LocalDateTime issuedAt,
-            String verifyUrl) {}
+            String verifyUrl,
+            LocalDate periodStart,
+            LocalDate periodEnd) {
+
+        /** Certificat sans période (formation suivie avec le suivi de la plateforme). */
+        public CertificateDocument(String publicId, String recipientName, String formationTitle, String durationLabel,
+                                   List<String> skills, boolean includesProject, String signatoryName, String signatoryTitle,
+                                   String trainerName, LocalDateTime issuedAt, String verifyUrl) {
+            this(publicId, recipientName, formationTitle, durationLabel, skills, includesProject, signatoryName,
+                    signatoryTitle, trainerName, issuedAt, verifyUrl, null, null);
+        }
+    }
 
     private static final Color CREAM = new Color(0xFA, 0xF7, 0xF2);
     private static final Color NAVY = new Color(0x1A, 0x3A, 0x5B);
@@ -60,6 +72,7 @@ public class CertificatePdfGenerator {
     private static final Color BORDER_LIGHT = new Color(0xE4, 0xDD, 0xD0);
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRENCH);
+    private static final DateTimeFormatter LONG_DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH);
     private static final String LOGO = "certificates/logo.png";
 
     /** Les coordonnées de la maquette (730 × 513 px) sont mises à l'échelle de la page A4 paysage. */
@@ -153,6 +166,9 @@ public class CertificatePdfGenerator {
         phrase.add(new Chunk(doc.formationTitle(), strong));
         if (doc.durationLabel() != null && !doc.durationLabel().isBlank()) {
             phrase.add(new Chunk(" (" + doc.durationLabel() + ")", normal));
+        }
+        if (doc.periodStart() != null && doc.periodEnd() != null) {
+            phrase.add(new Chunk(", du " + longDay(doc.periodStart()) + " au " + longDay(doc.periodEnd()), normal));
         }
         phrase.add(new Chunk(doc.includesProject() ? ", incluant un projet final évalué." : ".", normal));
 
@@ -255,6 +271,11 @@ public class CertificatePdfGenerator {
         cb.setCharacterSpacing(charSpacing);
         cb.showTextAligned(align, value, x, y, 0);
         cb.endText();
+    }
+
+    /** « 5 janvier 2027 » avec des espaces insécables : une date ne se coupe pas en fin de ligne. */
+    private static String longDay(LocalDate date) {
+        return LONG_DAY.format(date).replace(' ', ' ');
     }
 
     private String withoutScheme(String url) {

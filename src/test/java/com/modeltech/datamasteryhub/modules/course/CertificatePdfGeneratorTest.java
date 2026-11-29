@@ -55,6 +55,30 @@ class CertificatePdfGeneratorTest {
     }
 
     @Test
+    void thePeriodIsPrintedInTheSentence_whenItIsKnown() throws Exception {
+        CertificateDocument doc = new CertificateDocument(
+                "MT-2027-PBI-00007-ZZZZ", "Fatou Sow", "Power BI — Data Analyst", "6 semaines, 48 h",
+                List.of("modélisation", "DAX"), true, "Patrick Lionnel DOOKO", "Gérant, Model Technologie", "Moussa Fall",
+                LocalDateTime.of(2027, 2, 12, 12, 0), "https://www.model-technologie.com/certificats/MT-2027-PBI-00007-ZZZZ",
+                java.time.LocalDate.of(2027, 1, 5), java.time.LocalDate.of(2027, 2, 12));
+
+        byte[] pdf = generator.generate(doc);
+
+        // Les dates sont imprimées avec des espaces insécables : on compare avec des espaces ordinaires
+        String text = new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1).replace(' ', ' ').replaceAll("\\s+", " ");
+        assertThat(text).contains("Power BI", "6 semaines, 48 h", "du 5 janvier 2027 au 12 février 2027", "projet final");
+        try (PDDocument document = PDDocument.load(pdf)) {
+            ImageIO.write(new PDFRenderer(document).renderImageWithDPI(0, 110), "png", Path.of("target", "certificate-preview-period.png").toFile());
+        }
+    }
+
+    @Test
+    void noPeriodSentence_whenTheCertificateHasNone() throws Exception {
+        String text = new PdfTextExtractor(new PdfReader(generator.generate(sample("Awa Ndiaye", null)))).getTextFromPage(1).replaceAll("\\s+", " ");
+        assertThat(text).doesNotContain(", du ").doesNotContain(" au ");
+    }
+
+    @Test
     void longNamesAreShrunkToFit_andOptionalPartsAreOmitted() throws Exception {
         CertificateDocument doc = new CertificateDocument(
                 "MT-2026-PBI-00001-AAAA", "Mamadou Abdoulaye Ibrahima Sékou Ndiaye-Diallo de la Fontaine",

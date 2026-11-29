@@ -3,12 +3,14 @@ package com.modeltech.datamasteryhub.modules.course.dto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +29,9 @@ public final class CertificatePayloads {
         private String recipientName;
         private String formationTitle;
         private String durationLabel;
+        /** Période de la formation, quand elle est renseignée. */
+        private LocalDate periodStart;
+        private LocalDate periodEnd;
         private List<String> skills;
         private boolean includesProject;
         private LocalDateTime issuedAt;
@@ -55,6 +60,7 @@ public final class CertificatePayloads {
     public static class AdminCertificate {
         private UUID id;
         private String publicId;
+        /** Vide pour un certificat saisi à la main (voir {@link #manual}). */
         private UUID learnerId;
         private String learnerName;
         private String learnerEmail;
@@ -62,6 +68,12 @@ public final class CertificatePayloads {
         private String formationTitle;
         private UUID sessionId;
         private String sessionName;
+        /** Saisi à la main : sans compte apprenant, sans e-mail. */
+        private boolean manual;
+        private LocalDate periodStart;
+        private LocalDate periodEnd;
+        /** Lien « Ajouter à mon profil LinkedIn » : l'équipe le partage avec la personne certifiée. */
+        private String linkedInUrl;
         private LocalDateTime issuedAt;
         /** Date d'éligibilité (certificat « à valider »). */
         private LocalDateTime eligibleAt;
@@ -83,6 +95,46 @@ public final class CertificatePayloads {
 
         @Size(max = 1000)
         private String reason;
+    }
+
+    /**
+     * Certificat saisi à la main : pour une personne qui n'est pas dans la base (ou dont la formation n'est pas
+     * enregistrée comme terminée). Tout ce qui s'imprime est saisi ici ; aucune condition n'est vérifiée.
+     */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "Délivrer un certificat saisi à la main, sans compte apprenant")
+    public static class ManualIssueRequest {
+        @NotBlank(message = "Le nom complet est obligatoire")
+        @Size(max = 255, message = "Le nom est trop long (255 caractères au plus)")
+        private String recipientName;
+
+        @NotBlank(message = "La formation est obligatoire")
+        @Size(max = 255, message = "L'intitulé de la formation est trop long (255 caractères au plus)")
+        private String formationTitle;
+
+        @Size(max = 100, message = "La durée est trop longue (100 caractères au plus)")
+        @Schema(description = "Ex. « 4 semaines, 32 h »")
+        private String durationLabel;
+
+        @Schema(description = "Début de la formation (à fournir avec la fin)")
+        private LocalDate periodStart;
+
+        @Schema(description = "Fin de la formation (à fournir avec le début)")
+        private LocalDate periodEnd;
+
+        @Size(max = 6, message = "6 compétences au plus")
+        private List<@Size(max = 100, message = "Une compétence est trop longue (100 caractères au plus)") String> skills;
+
+        @Schema(description = "Mentionne un projet final évalué")
+        private Boolean includesProject;
+
+        @Size(max = 255, message = "Le nom du formateur est trop long (255 caractères au plus)")
+        private String trainerName;
+
+        @PastOrPresent(message = "La date de délivrance ne peut pas être dans le futur")
+        @Schema(description = "Date imprimée sur le certificat ; aujourd'hui par défaut")
+        private LocalDate issuedOn;
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor

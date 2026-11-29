@@ -48,6 +48,17 @@ public class AdminCertificateController {
                 certificateService.issueManually(sessionId, learnerId, body, authentication.getName(), roles)));
     }
 
+    /**
+     * « Délivrer un certificat » depuis la page Certificats : pour une personne absente de la base, ou dont la formation n'est pas
+     * enregistrée comme terminée. Réservé au droit de dérogation (voir {@code AdminAccessRules}).
+     */
+    @PostMapping("/certificates/manual")
+    public ResponseEntity<ApiResponse<CertificatePayloads.AdminCertificate>> issueManual(
+            @Valid @RequestBody CertificatePayloads.ManualIssueRequest request, Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Certificat délivré",
+                certificateService.issueManual(request, authentication.getName())));
+    }
+
     @PostMapping("/certificates/{publicId}/revoke")
     public ResponseEntity<ApiResponse<CertificatePayloads.AdminCertificate>> revoke(
             @PathVariable String publicId, @Valid @RequestBody CertificatePayloads.RevokeRequest request,
