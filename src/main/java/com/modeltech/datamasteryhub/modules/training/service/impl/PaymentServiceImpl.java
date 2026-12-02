@@ -67,6 +67,7 @@ public class PaymentServiceImpl implements PaymentService {
             Set.of(RegistrationStatus.PAYMENT_PENDING, RegistrationStatus.PAYMENT_TO_CONFIRM);
 
     private final RegistrationRepository registrationRepository;
+    private final com.modeltech.datamasteryhub.modules.training.service.PaymentStanding standing;
     private final PaymentRepository paymentRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final BootcampSessionRepository sessionRepository;
@@ -599,6 +600,8 @@ public class PaymentServiceImpl implements PaymentService {
         int sent = 0;
         for (Payment p : paymentRepository.findRemindable()) {
             if (p.getReminderCount() >= maxReminders || p.getTokenExpiresAt().isBefore(now)) continue;
+            // Une vraie échéance suit le calendrier J-7 / J-2 / jour J (PaymentDeadlineNotifier) : ces relances ne reprennent qu'après la date limite
+            if (standing.usesDeadlineCalendar(p) && !now.toLocalDate().isAfter(p.getDueDate())) continue;
             if (!now.isBefore(nextReminderAt(p))) {
                 sendReminder(p, p.getRegistration(), now, !isFirstNotice(p));
                 sent++;
@@ -608,9 +611,13 @@ public class PaymentServiceImpl implements PaymentService {
         return sent;
     }
 
-    /** Première relance : J+2 après l'envoi du lien (1re échéance) ou 2 jours avant l'échéance (suivantes). */
+    /**
+     * Première relance : le lendemain de la date limite (vraie échéance suivie par le calendrier), J+2 après l'envoi du lien
+     * (1re échéance) ou 2 jours avant l'échéance (échéance proche).
+     */
     private LocalDateTime nextReminderAt(Payment p) {
         if (p.getLastReminderAt() != null) return p.getLastReminderAt().plusDays(reminderDays);
+        if (standing.usesDeadlineCalendar(p)) return p.getDueDate().plusDays(1).atStartOfDay();
         if (p.getInstallmentNumber() > 1 && p.getDueDate() != null) {
             return p.getDueDate().atStartOfDay().minusDays(reminderDays);
         }
@@ -619,7 +626,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     /** Pour une échéance ultérieure, le premier e-mail est le lien lui-même, pas un « rappel ». */
     private boolean isFirstNotice(Payment p) {
-        return p.getInstallmentNumber() > 1 && p.getReminderCount() == 0;
+        return p.getInstallmentNumber() > 1 && p.getReminderCount() == 0 && !standing.usesDeadlineCalendar(p);
     }
 
     private void sendReminder(Payment p, Registration reg, LocalDateTime now, boolean asReminder) {

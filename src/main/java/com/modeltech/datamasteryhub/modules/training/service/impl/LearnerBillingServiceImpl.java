@@ -39,6 +39,7 @@ public class LearnerBillingServiceImpl implements LearnerBillingService {
     private final EnrollmentRepository enrollmentRepository;
     private final PaymentMapper paymentMapper;
     private final LearnerDocumentPdfGenerator pdf;
+    private final com.modeltech.datamasteryhub.modules.training.service.PaymentStanding standing;
 
     @Value("${app.timezone:Africa/Dakar}")
     private String timezone;
@@ -47,6 +48,7 @@ public class LearnerBillingServiceImpl implements LearnerBillingService {
     public List<LearnerBillingPayloads.PaymentItem> payments(String learnerEmail) {
         Learner learner = requireLearner(learnerEmail);
         LocalDateTime now = LocalDateTime.now(ZoneId.of(timezone));
+        LocalDate today = now.toLocalDate();
         return paymentRepository.findAllByLearner(learner.getId()).stream().map(p -> {
             Registration r = p.getRegistration();
             boolean payable = (p.getStatus() == PaymentStatus.PENDING || p.getStatus() == PaymentStatus.DECLARED)
@@ -62,6 +64,8 @@ public class LearnerBillingServiceImpl implements LearnerBillingService {
                     .currency(p.getCurrency())
                     .totalAmount(r.getTotalAmount())
                     .dueDate(p.getDueDate())
+                    .overdue(standing.isOverdue(p, today))
+                    .daysOverdue(standing.daysOverdue(p, today))
                     .status(p.getStatus().name())
                     .method(p.getMethod() != null ? p.getMethod().name() : null)
                     .confirmedAt(p.getConfirmedAt())

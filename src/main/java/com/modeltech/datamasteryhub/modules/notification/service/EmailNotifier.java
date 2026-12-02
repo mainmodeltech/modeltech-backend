@@ -164,6 +164,64 @@ public class EmailNotifier {
                 content, "PAYMENT_LINK");
     }
 
+    /** E-mails du calendrier d'échéance : J-7, J-2, jour J, suspension de l'accès (lendemain) et rétablissement (paiement confirmé). */
+    public void sendPaymentDeadlineEmail(PaymentNotice n, PaymentNoticeStage stage, boolean mentionSuspension) {
+        String formation = n.bootcampTitle() != null ? n.bootcampTitle() : "votre formation";
+        String due = n.dueDate() != null ? n.dueDate().format(DAY) : null;
+        String title;
+        String preheader;
+        String body;
+        switch (stage) {
+            case J_MINUS_7 -> {
+                title = "Votre échéance arrive dans 7 jours";
+                preheader = "Pensez à régler votre échéance pour " + formation;
+                body = "L'échéance de votre paiement pour **" + formation + "** tombe le **" + due + "**. Pour continuer sans interruption, pensez à la régler d'ici là.";
+            }
+            case J_MINUS_2 -> {
+                title = "Plus que 2 jours pour régler votre échéance";
+                preheader = "Échéance le " + due + " — " + formation;
+                body = "Il reste **deux jours** pour régler l'échéance de votre paiement pour **" + formation + "** (le **" + due + "**).";
+            }
+            case DUE_DAY -> {
+                title = "Votre échéance est aujourd'hui";
+                preheader = "Dernier jour pour régler votre échéance — " + formation;
+                body = "L'échéance de votre paiement pour **" + formation + "** est **aujourd'hui**. Vous pouvez la régler en quelques minutes.";
+            }
+            case OVERDUE -> {
+                title = "Votre accès à la formation est suspendu";
+                preheader = "L'échéance du " + due + " n'a pas été réglée — " + formation;
+                body = "L'échéance de **" + money(n.amount(), n.currency()) + "** prévue le **" + due + "** pour **" + formation + "** n'a pas été réglée. "
+                        + "Votre accès aux cours, vidéos et ressources de cette formation est donc **suspendu**. Vous pouvez toujours vous connecter "
+                        + "à votre espace et retrouver vos paiements. Dès que votre paiement est confirmé, l'accès est rétabli.";
+            }
+            case RESTORED -> {
+                title = "Votre accès à la formation est rétabli";
+                preheader = "Merci, votre paiement est confirmé — " + formation;
+                body = "Merci : votre paiement de **" + money(n.amount(), n.currency()) + "** est confirmé. Votre accès à **" + formation + "** est rétabli, "
+                        + "vous pouvez reprendre là où vous vous étiez arrêté.";
+            }
+            default -> throw new IllegalArgumentException("Étape d'échéance inconnue : " + stage);
+        }
+
+        EmailContent.Builder b = EmailContent.builder(title).preheader(preheader).greetingFor(n.firstName()).paragraph(body);
+        if (stage == PaymentNoticeStage.RESTORED) {
+            mailer.send(n.to(), title + " — " + formation,
+                    b.button("Reprendre ma formation", admin("/espace")).note("Une question ? Répondez simplement à cet e-mail.").build(), "PAYMENT_DEADLINE");
+            return;
+        }
+        b.details(List.of(entry("Formation", n.bootcampTitle()), entry("Session", n.sessionName()),
+                entry(n.installmentCount() > 1 ? "Échéance" : "Paiement", installment(n)),
+                entry("Montant à régler", money(n.amount(), n.currency())),
+                entry("Date limite", due)));
+        if (mentionSuspension && stage != PaymentNoticeStage.OVERDUE) {
+            b.paragraph("Passé ce délai, l'accès à la formation sera suspendu jusqu'au règlement. Vous pourrez toujours vous connecter et retrouver vos paiements.");
+        }
+        b.button(stage == PaymentNoticeStage.OVERDUE ? "Régler maintenant" : "Régler mon échéance", n.link())
+                .paragraph("Déjà payé ? Déclarez votre paiement sur cette même page (référence de la transaction et capture d'écran) : nous le vérifions rapidement.")
+                .footnote("Ce lien est personnel : ne le partagez pas.");
+        mailer.send(n.to(), title + " — " + formation, b.build(), "PAYMENT_DEADLINE");
+    }
+
     public void sendPaymentRejectedEmail(PaymentNotice n) {
         String formation = n.bootcampTitle() != null ? n.bootcampTitle() : "votre formation";
         EmailContent content = EmailContent.builder("Nous n'avons pas pu vérifier votre paiement")

@@ -5,6 +5,7 @@ import com.modeltech.datamasteryhub.modules.notification.service.CertificateNoti
 import com.modeltech.datamasteryhub.modules.notification.service.EmailNotifier;
 import com.modeltech.datamasteryhub.modules.notification.service.InvoiceNotice;
 import com.modeltech.datamasteryhub.modules.notification.service.PaymentNotice;
+import com.modeltech.datamasteryhub.modules.notification.service.PaymentNoticeStage;
 import com.modeltech.datamasteryhub.modules.notification.service.ResilientMailSender;
 import com.modeltech.datamasteryhub.modules.notification.service.TemplatedMailer;
 import com.modeltech.datamasteryhub.modules.notification.template.EmailRenderer;
@@ -95,6 +96,34 @@ class EmailNotifierTest {
         assertThat(sent.get(1).getSubject()).startsWith("Rappel : paiement de votre inscription");
         assertThat(last().html).contains("Votre paiement n&#39;a pas encore été reçu");
         preview("paiement-rappel");
+    }
+
+    @Test
+    void paymentDeadline_eachStageHasItsOwnWording_andOnlyPromisesASuspensionWhenTheRuleIsActive() throws Exception {
+        record Case(PaymentNoticeStage stage, String subject, String body) {}
+        List<Case> cases = List.of(
+                new Case(PaymentNoticeStage.J_MINUS_7, "Votre échéance arrive dans 7 jours", "tombe le"),
+                new Case(PaymentNoticeStage.J_MINUS_2, "Plus que 2 jours pour régler votre échéance", "deux jours"),
+                new Case(PaymentNoticeStage.DUE_DAY, "Votre échéance est aujourd", "aujourd"),
+                new Case(PaymentNoticeStage.OVERDUE, "Votre accès à la formation est suspendu", "suspendu"));
+        for (Case c : cases) {
+            notifier.sendPaymentDeadlineEmail(payment(null), c.stage(), false);
+            assertThat(sent.get(sent.size() - 1).getSubject()).startsWith(c.subject());
+            MailParts mail = last();
+            String html = mail.html.replace(' ', ' ').replace(' ', ' ');   // les montants utilisent une espace insécable
+            assertThat(html).contains(c.body()).contains("/paiement/Xk2f9").contains("150 000 FCFA").contains("5 novembre 2026");
+            if (c.stage() != PaymentNoticeStage.OVERDUE) assertThat(mail.html).doesNotContain("sera suspendu");   // règle inactive : aucune promesse
+            preview("echeance-" + c.stage().name().toLowerCase().replace('_', '-'));
+        }
+        assertThat(types).containsOnly("PAYMENT_DEADLINE");
+
+        notifier.sendPaymentDeadlineEmail(payment(null), PaymentNoticeStage.J_MINUS_2, true);
+        assertThat(last().html).contains("sera suspendu jusqu&#39;au règlement");
+
+        notifier.sendPaymentDeadlineEmail(payment(null), PaymentNoticeStage.RESTORED, false);
+        assertThat(sent.get(sent.size() - 1).getSubject()).startsWith("Votre accès à la formation est rétabli");
+        assertThat(last().html).contains("est rétabli").contains("/espace").doesNotContain("/paiement/Xk2f9");
+        preview("echeance-retabli");
     }
 
     @Test

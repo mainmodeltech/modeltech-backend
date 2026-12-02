@@ -26,6 +26,10 @@ public final class LearnerBillingPayloads {
         /** Total de l'inscription (toutes échéances). */
         private Long totalAmount;
         private LocalDate dueDate;
+        /** Échéance en attente dont la date limite est dépassée : la bannière passe au rouge (jamais pour un paiement déclaré). */
+        private boolean overdue;
+        /** Jours écoulés depuis la date limite (0 si l'échéance n'est pas en retard). */
+        private long daysOverdue;
         /** PENDING, DECLARED, CONFIRMED ou REFUNDED. */
         private String status;
         private String method;

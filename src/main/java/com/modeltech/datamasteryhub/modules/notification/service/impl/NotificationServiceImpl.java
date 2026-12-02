@@ -77,6 +77,17 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Async
+    public void sendPaymentDeadlineEmail(PaymentNotice notice, com.modeltech.datamasteryhub.modules.notification.service.PaymentNoticeStage stage,
+                                         boolean mentionSuspension) {
+        try {
+            emailNotifier.sendPaymentDeadlineEmail(notice, stage, mentionSuspension);
+        } catch (Exception e) {
+            log.error("Erreur email échéance de paiement ({}) {} : {}", stage, notice.to(), e.getMessage());
+        }
+    }
+
+    @Override
+    @Async
     public void sendPaymentRejectedEmail(PaymentNotice notice) {
         try {
             emailNotifier.sendPaymentRejectedEmail(notice);

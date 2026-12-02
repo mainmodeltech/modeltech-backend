@@ -21,6 +21,13 @@ public interface NotificationService {
     /** Lien de paiement envoyé au candidat (acceptation, échéance ou relance). */
     void sendPaymentLinkEmail(PaymentNotice notice, boolean reminder);
 
+    /**
+     * E-mail d'une étape du calendrier d'échéance (J-7, J-2, jour J, suspension, rétablissement).
+     *
+     * @param mentionSuspension annoncer que l'accès sera suspendu après l'échéance (seulement quand la règle est active)
+     */
+    void sendPaymentDeadlineEmail(PaymentNotice notice, PaymentNoticeStage stage, boolean mentionSuspension);
+
     /** Le paiement déclaré n'a pas pu être vérifié : le candidat doit le refaire. */
     void sendPaymentRejectedEmail(PaymentNotice notice);
 
