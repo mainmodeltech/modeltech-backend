@@ -47,6 +47,8 @@ public final class LearnerBillingPayloads {
         private String sessionName;
         /** ACTIVE ou COMPLETED. */
         private String status;
+        /** Accès suspendu : une échéance n'a pas été réglée dans les délais (l'inscription reste ACTIVE, l'accès revient au paiement). */
+        private boolean suspended;
         private LocalDate accessStartsAt;
         private LocalDate accessEndsAt;
         private String trainerName;

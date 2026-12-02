@@ -68,6 +68,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final RegistrationRepository registrationRepository;
     private final com.modeltech.datamasteryhub.modules.training.service.PaymentStanding standing;
+    private final com.modeltech.datamasteryhub.modules.training.service.PaymentDeadlineNotifier deadlineNotifier;
     private final PaymentRepository paymentRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final BootcampSessionRepository sessionRepository;
@@ -421,6 +422,7 @@ public class PaymentServiceImpl implements PaymentService {
         if (AWAITING_PAYMENT.contains(reg.getStatus())) {
             openEnrollment(reg);
         }
+        deadlineNotifier.paymentConfirmed(payment);   // accès rétabli : e-mail si l'apprenant avait été suspendu
         Map<String, Object> confirmed = new LinkedHashMap<>();
         confirmed.put("registrationId", reg.getId().toString());
         confirmed.put("montant", payment.getAmount());
@@ -462,6 +464,7 @@ public class PaymentServiceImpl implements PaymentService {
         if (AWAITING_PAYMENT.contains(reg.getStatus())) {
             openEnrollment(reg);
         }
+        deadlineNotifier.paymentConfirmed(payment);   // accès rétabli : e-mail si l'apprenant avait été suspendu
         Map<String, Object> confirmed = new LinkedHashMap<>();
         confirmed.put("registrationId", reg.getId().toString());
         confirmed.put("montant", payment.getAmount());

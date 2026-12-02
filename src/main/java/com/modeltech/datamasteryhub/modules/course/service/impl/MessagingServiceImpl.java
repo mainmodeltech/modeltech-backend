@@ -56,6 +56,7 @@ public class MessagingServiceImpl implements MessagingService {
     private final MessageDispatcher dispatcher;
     private final SessionAccessPolicy sessionAccess;
     private final LearnerAccess learnerAccess;
+    private final com.modeltech.datamasteryhub.modules.training.service.PaymentSuspensionPolicy suspension;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -82,6 +83,7 @@ public class MessagingServiceImpl implements MessagingService {
             Map<UUID, List<Enrollment>> bySession = enrollmentRepository
                     .findActiveByBootcamp(live.getModule().getBootcamp().getId()).stream()
                     .filter(e -> e.getAccessStartsAt() == null || !learnerAccess.today().isBefore(e.getAccessStartsAt()))
+                    .filter(e -> !suspension.isSuspended(e))   // accès suspendu pour impayé : pas de lien de live
                     .collect(Collectors.groupingBy(e -> e.getSession().getId(), LinkedHashMap::new, Collectors.toList()));
 
             for (Map.Entry<UUID, List<Enrollment>> group : bySession.entrySet()) {

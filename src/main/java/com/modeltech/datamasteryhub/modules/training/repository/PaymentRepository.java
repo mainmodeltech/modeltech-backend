@@ -23,6 +23,31 @@ public interface PaymentRepository extends SoftDeleteRepository<Payment, UUID> {
 
     List<Payment> findAllByRegistrationIdInAndIsDeletedFalse(Collection<UUID> registrationIds);
 
+    /** Échéances en retard de ces inscriptions : en attente, date limite strictement avant {@code before}. La plus ancienne d'abord. */
+    @Query("""
+            SELECT p FROM Payment p
+            JOIN FETCH p.registration r
+            WHERE p.isDeleted = false AND r.isDeleted = false AND r.id IN :registrationIds
+              AND p.status = com.modeltech.datamasteryhub.modules.training.enums.PaymentStatus.PENDING
+              AND p.dueDate < :before
+            ORDER BY p.dueDate ASC
+            """)
+    List<Payment> findOverdueByRegistrationIds(@Param("registrationIds") Collection<UUID> registrationIds,
+                                               @Param("before") java.time.LocalDate before);
+
+    /** Toutes les échéances en retard sur des inscriptions encore actives (suspension, e-mails, liste de l'administration). */
+    @Query("""
+            SELECT p FROM Payment p
+            JOIN FETCH p.registration r
+            WHERE p.isDeleted = false AND r.isDeleted = false
+              AND p.status = com.modeltech.datamasteryhub.modules.training.enums.PaymentStatus.PENDING
+              AND p.dueDate < :before
+              AND r.status IN (com.modeltech.datamasteryhub.modules.training.enums.RegistrationStatus.PAYMENT_PENDING,
+                               com.modeltech.datamasteryhub.modules.training.enums.RegistrationStatus.CONFIRMED)
+            ORDER BY p.dueDate ASC
+            """)
+    List<Payment> findAllOverdue(@Param("before") java.time.LocalDate before);
+
     @Query("""
             SELECT p FROM Payment p
             WHERE p.isDeleted = false

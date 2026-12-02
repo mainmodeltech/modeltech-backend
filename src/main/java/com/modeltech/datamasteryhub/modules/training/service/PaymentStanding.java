@@ -39,6 +39,11 @@ public class PaymentStanding {
         return p.getDueDate() == null ? null : p.getDueDate().plusDays(graceDays);
     }
 
+    /** Une échéance est en retard si sa date limite est <b>strictement avant</b> ce jour (aujourd'hui moins la grâce). */
+    public LocalDate overdueBefore(LocalDate today) {
+        return today.minusDays(graceDays);
+    }
+
     public boolean isOverdue(Payment p, LocalDate today) {
         LocalDate last = lastTolerableDay(p);
         return p.getStatus() == PaymentStatus.PENDING && last != null && last.isBefore(today);

@@ -42,6 +42,7 @@ public class LearnerAccess {
     private final CourseLessonRepository lessonRepository;
     private final LessonProgressRepository progressRepository;
     private final CourseContentAssembler assembler;
+    private final com.modeltech.datamasteryhub.modules.training.service.PaymentSuspensionPolicy suspension;
 
     @Value("${app.timezone:Africa/Dakar}")
     private String timezone;
@@ -57,6 +58,9 @@ public class LearnerAccess {
                 .filter(e -> e.getRegistration().getBootcamp().getId().equals(formationId))
                 .findFirst()
                 .orElseThrow(() -> forbidden("Vous n'avez pas accès à cette formation."));
+
+        // Échéance impayée après sa date limite : cours, vidéos, ressources, évaluations et projet sont fermés (mode ON seulement)
+        if (suspension.isSuspended(enrollment)) throw new com.modeltech.datamasteryhub.exception.PaymentOverdueException();
 
         CourseConfig config = assembler.configOf(enrollment.getRegistration().getBootcamp());
         LocalDate today = today();

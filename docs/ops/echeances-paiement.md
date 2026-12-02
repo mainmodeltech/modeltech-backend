@@ -45,10 +45,46 @@ ORDER BY p.due_date;
 
 Pour chacun : confirmer le paiement s'il a été reçu hors site, ou prolonger la date limite.
 
+## Suspension de l'accès (lot 2)
+
+Quand une échéance est en retard, l'accès à la formation concernée est suspendu : **cours, vidéos, ressources, évaluations, projet,
+communauté, questions, liens de live (calendrier, rappels), certificats automatiques**. La personne se connecte toujours, voit son tableau
+de bord (le cours est marqué « Accès suspendu »), ses paiements, ses inscriptions et son attestation, et peut payer.
+
+Classes : `PaymentSuspensionPolicy` (la règle), `LearnerAccess.requireAccess` (le point de blocage central), `PaymentDeadlineNotifier`
+(e-mails), `PaymentSuspensionService` (liste admin). Le refus est un **403** avec `validationErrors.code = PAYMENT_OVERDUE`.
+
+La suspension est **calculée, pas stockée** : l'inscription reste `ACTIVE` et l'accès **revient seul dès que l'équipe confirme le
+paiement** (aucune tâche de nuit, aucune levée manuelle). Une échéance **déclarée** n'est jamais suspendue ; une première échéance
+impayée n'a rien à suspendre (l'accès n'existe qu'après le premier paiement).
+
+### Trois modes : `APP_PAYMENT_SUSPENSION_MODE`
+
+| Mode | Effet |
+|---|---|
+| `OFF` (défaut) | Rien ne change pour personne. La liste « accès qui seraient suspendus » reste consultable |
+| `DRY_RUN` (mode à blanc) | Rien n'est coupé ni envoyé. Le balayage de 9 h **journalise** qui serait suspendu (`[suspension, mode à blanc] …`) ; la page Paiements l'affiche |
+| `ON` | Accès suspendu dès le lendemain de la date limite ; e-mail « Votre accès est suspendu » (une fois par échéance) ; e-mail « Accès rétabli » au paiement |
+
+Une valeur inconnue vaut `OFF` : une faute de frappe ne peut jamais couper un accès.
+
+### Mise en service conseillée
+
+1. Déployer avec `OFF`. 2. Passer en `DRY_RUN` quelques jours et traiter la liste (page Paiements, panneau « seraient suspendus » ; requête SQL
+ci-dessus) : confirmer les paiements reçus hors site, ou prolonger. 3. Prévenir les apprenants concernés. 4. Passer en `ON`.
+Retour arrière immédiat : repasser en `OFF` (les accès reviennent aussitôt, rien n'est supprimé).
+
+### Interface
+
+- **Apprenant** : bandeau rouge sur toutes les pages (« Votre accès à … est suspendu ») ; écran « Accès suspendu » à la place du cours ou des
+  évaluations, avec « Régler maintenant » et le lien WhatsApp ; cours marqué « Accès suspendu » sur le tableau de bord.
+- **Administration** (`GET /api/v1/admin/payments/suspensions`, droit `PAYMENTS_VIEW`) : panneau sur la page Paiements.
+
 ## Variables
 
 | Variable | Défaut | Rôle |
 |---|---|---|
+| `APP_PAYMENT_SUSPENSION_MODE` | `OFF` | `OFF`, `DRY_RUN` ou `ON` (voir ci-dessus) |
 | `APP_PAYMENT_GRACE_DAYS` | `0` | Jours de tolérance après la date limite avant de parler de retard |
 | `APP_PAYMENT_REMINDER_DAYS` | `2` | Délai des relances classiques ; sert aussi à distinguer une vraie échéance d'un délai court |
 | `APP_PAYMENT_REMINDER_CRON` | `0 0 9 * * *` | Heure du balayage quotidien |

@@ -72,6 +72,7 @@ public class CertificateServiceImpl implements CertificateService {
     private final JdbcTemplate jdbc;
     private final PlatformTransactionManager transactionManager;
     private final AuditService audit;
+    private final com.modeltech.datamasteryhub.modules.training.service.PaymentSuspensionPolicy suspension;
 
     @Value("${app.certificate.signatory-name:Patrick Lionnel DOOKO}")
     private String signatoryName;
@@ -110,6 +111,8 @@ public class CertificateServiceImpl implements CertificateService {
         Enrollment enrollment = enrollmentRepository.findAccessibleByLearner(learnerId).stream()
                 .filter(e -> e.getRegistration().getBootcamp().getId().equals(bootcampId)).findFirst().orElse(null);
         if (enrollment == null) return Optional.empty();
+        // Accès suspendu pour échéance impayée : pas de certificat tant que le paiement n'est pas régularisé (le balayage suivant le délivre)
+        if (suspension.isSuspended(enrollment)) return Optional.empty();
 
         Bootcamp bootcamp = enrollment.getRegistration().getBootcamp();
         CertificateEligibility.Evaluation evaluation = eligibility.evaluate(learner, bootcamp, enrollment.getSession());

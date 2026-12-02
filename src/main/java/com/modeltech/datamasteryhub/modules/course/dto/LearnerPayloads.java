@@ -34,7 +34,7 @@ public final class LearnerPayloads {
         private String providerLabel;
         private int progressPercent;
         private String statusNote;
-        /** IN_PROGRESS, CERTIFIED ou UPCOMING. */
+        /** IN_PROGRESS, CERTIFIED, UPCOMING ou SUSPENDED (échéance impayée après sa date limite). */
         private String status;
     }
 

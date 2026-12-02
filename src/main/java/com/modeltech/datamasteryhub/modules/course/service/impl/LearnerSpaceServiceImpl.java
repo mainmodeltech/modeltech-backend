@@ -57,6 +57,7 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
     private final com.modeltech.datamasteryhub.modules.course.repository.CourseProjectRepository courseProjectRepository;
     private final com.modeltech.datamasteryhub.modules.course.repository.ProjectSubmissionRepository projectSubmissionRepository;
     private final com.modeltech.datamasteryhub.modules.training.repository.PaymentRepository paymentRepository;
+    private final com.modeltech.datamasteryhub.modules.training.service.PaymentSuspensionPolicy suspension;
 
     @Value("${app.timezone:Africa/Dakar}")
     private String timezone;
@@ -73,6 +74,10 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
         Learner learner = access.requireLearner(learnerEmail);
         LocalDate today = access.today();
         List<Enrollment> enrollments = distinctByFormation(enrollmentRepository.findAccessibleByLearner(learner.getId()));
+        // Accès suspendus pour échéance impayée : le cours reste listé (avec son état), mais plus de reprise, de tâches ni de lives
+        Set<UUID> suspended = suspension.suspendedRegistrationIds(enrollments);
+        List<Enrollment> usable = enrollments.stream().filter(e -> !suspended.contains(e.getRegistration().getId())).toList();
+        Set<UUID> usableFormations = usable.stream().map(e -> e.getRegistration().getBootcamp().getId()).collect(Collectors.toSet());
 
         List<UUID> formationIds = enrollments.stream().map(e -> e.getRegistration().getBootcamp().getId()).toList();
         List<CourseLesson> lessons = formationIds.isEmpty() ? List.of()
@@ -94,14 +99,17 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
             List<CourseLesson> courseLessons = lessonsByFormation.getOrDefault(b.getId(), List.of());
             int percent = percentDone(courseLessons, progress);
             boolean upcoming = e.getAccessStartsAt() != null && today.isBefore(e.getAccessStartsAt());
+            boolean isSuspended = suspended.contains(e.getRegistration().getId());
             courses.add(LearnerPayloads.EnrollmentSummary.builder()
                     .formationId(b.getId().toString())
                     .title(b.getTitle())
                     .providerLabel(providerLabel(e))
                     .progressPercent(percent)
-                    .statusNote(certifiedFormations.contains(b.getId()) ? percent + " % · certificat disponible"
+                    .statusNote(isSuspended ? "Accès suspendu · échéance impayée"
+                            : certifiedFormations.contains(b.getId()) ? percent + " % · certificat disponible"
                             : upcoming ? "Démarre le " + DAY.format(e.getAccessStartsAt()) : percent + " %")
-                    .status(certifiedFormations.contains(b.getId()) ? "CERTIFIED" : upcoming ? "UPCOMING" : "IN_PROGRESS")
+                    .status(isSuspended ? "SUSPENDED"
+                            : certifiedFormations.contains(b.getId()) ? "CERTIFIED" : upcoming ? "UPCOMING" : "IN_PROGRESS")
                     .build());
         }
 
@@ -120,14 +128,14 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
                         .averageQuizScore(averageQuizScore(learner))
                         .certificates(certificates.size())
                         .build())
-                .resume(resume(enrollments, lessonsByFormation, progress))
+                .resume(resume(usable, lessonsByFormation, progress))
                 .courses(courses)
-                .todos(todos(learner, enrollments, lessonsByFormation, progress, certifiedFormations, today))
+                .todos(todos(learner, usable, lessonsByFormation, progress, certifiedFormations, today))
                 .certificateReady(certificates.stream()
                         .filter(c -> c.getIssuedAt().isAfter(LocalDateTime.now().minusDays(14))).findFirst()
                         .map(c -> LearnerPayloads.CertificateReady.builder().title(c.getFormationTitle()).build())
                         .orElse(null))
-                .lives(upcomingLives(lessons))
+                .lives(upcomingLives(lessons.stream().filter(l -> usableFormations.contains(l.getModule().getBootcamp().getId())).toList()))
                 .build();
     }
 
@@ -177,7 +185,10 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
         if (start.isAfter(end)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date de début doit précéder la date de fin.");
         if (start.plusDays(366).isBefore(end)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La période ne peut pas dépasser 366 jours.");
 
-        List<Enrollment> enrollments = distinctByFormation(enrollmentRepository.findAccessibleByLearner(learner.getId()));
+        List<Enrollment> allEnrollments = distinctByFormation(enrollmentRepository.findAccessibleByLearner(learner.getId()));
+        // Accès suspendu pour échéance impayée : pas de lien de live
+        Set<UUID> suspended = suspension.suspendedRegistrationIds(allEnrollments);
+        List<Enrollment> enrollments = allEnrollments.stream().filter(e -> !suspended.contains(e.getRegistration().getId())).toList();
         List<UUID> formationIds = enrollments.stream().map(e -> e.getRegistration().getBootcamp().getId()).toList();
         if (formationIds.isEmpty()) return List.of();
 

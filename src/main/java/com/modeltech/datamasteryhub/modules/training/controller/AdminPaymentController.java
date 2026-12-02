@@ -27,6 +27,7 @@ import java.util.UUID;
 public class AdminPaymentController {
 
     private final PaymentService paymentService;
+    private final com.modeltech.datamasteryhub.modules.training.service.PaymentSuspensionService suspensionService;
 
     @GetMapping("/payments")
     public ResponseEntity<ApiResponse<List<AdminPaymentResponse>>> getAll(
@@ -35,6 +36,12 @@ public class AdminPaymentController {
             @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
         Page<AdminPaymentResponse> page = paymentService.findAllForAdmin(status, registrationId, pageable);
         return ResponseEntity.ok(ApiResponse.page(page.getTotalElements() + " paiement(s)", page));
+    }
+
+    /** Accès suspendus (ou qui le seraient, en mode à blanc) pour une échéance impayée après sa date limite. */
+    @GetMapping("/payments/suspensions")
+    public ResponseEntity<ApiResponse<com.modeltech.datamasteryhub.modules.training.dto.response.SuspensionOverview>> suspensions() {
+        return ResponseEntity.ok(ApiResponse.ok("Accès concernés par une échéance impayée", suspensionService.overview()));
     }
 
     @PostMapping("/payments/{id}/confirm")

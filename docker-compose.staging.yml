@@ -81,6 +81,9 @@ services:
       # Coaching : lien de reservation d'un echange de presentation (15 a 20 min, vide = non propose) et destinataires internes des alertes (vide = adresse generale)
       COACHING_BOOKING_URL: ${COACHING_BOOKING_URL:-}
       COACHING_NOTIFY_TO: ${COACHING_NOTIFY_TO:-}
+      # Échéances de paiement : délai de grâce (jours) après la date limite, et suspension de l'accès pour impayé (OFF = rien ne change, DRY_RUN = mode à blanc : on liste sans rien couper, ON = accès suspendu). Voir docs/ops/echeances-paiement.md
+      APP_PAYMENT_GRACE_DAYS: ${APP_PAYMENT_GRACE_DAYS:-0}
+      APP_PAYMENT_SUSPENSION_MODE: ${APP_PAYMENT_SUSPENSION_MODE:-OFF}
     depends_on:
       - db-staging
       - minio-staging

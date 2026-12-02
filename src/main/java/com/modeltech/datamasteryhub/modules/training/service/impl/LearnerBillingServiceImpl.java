@@ -40,6 +40,7 @@ public class LearnerBillingServiceImpl implements LearnerBillingService {
     private final PaymentMapper paymentMapper;
     private final LearnerDocumentPdfGenerator pdf;
     private final com.modeltech.datamasteryhub.modules.training.service.PaymentStanding standing;
+    private final com.modeltech.datamasteryhub.modules.training.service.PaymentSuspensionPolicy suspension;
 
     @Value("${app.timezone:Africa/Dakar}")
     private String timezone;
@@ -81,6 +82,7 @@ public class LearnerBillingServiceImpl implements LearnerBillingService {
         Map<UUID, Enrollment> byFormation = new LinkedHashMap<>();
         enrollmentRepository.findAccessibleByLearner(learner.getId())
                 .forEach(e -> byFormation.putIfAbsent(e.getRegistration().getBootcamp().getId(), e));
+        java.util.Set<UUID> suspended = suspension.suspendedRegistrationIds(byFormation.values());
         return byFormation.values().stream().map(e -> {
             UUID formationId = e.getRegistration().getBootcamp().getId();
             return LearnerBillingPayloads.EnrollmentItem.builder()
@@ -88,6 +90,7 @@ public class LearnerBillingServiceImpl implements LearnerBillingService {
                     .title(e.getRegistration().getBootcamp().getTitle())
                     .sessionName(e.getRegistration().getSessionName())
                     .status(e.getStatus().name())
+                    .suspended(suspended.contains(e.getRegistration().getId()))
                     .accessStartsAt(e.getAccessStartsAt())
                     .accessEndsAt(e.getAccessEndsAt())
                     .trainerName(trainerOf(e))

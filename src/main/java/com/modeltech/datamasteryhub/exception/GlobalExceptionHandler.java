@@ -58,7 +58,8 @@ public class GlobalExceptionHandler {
                 error,
                 message,
                 request.getRequestURI(),
-                null
+                // Code lisible par le site : l'accès suspendu pour impayé n'est pas un simple « interdit »
+                ex instanceof PaymentOverdueException ? Map.of("code", PaymentOverdueException.CODE) : null
         ));
     }
 
