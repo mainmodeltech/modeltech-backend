@@ -142,7 +142,7 @@ class SessionsAndMfaIT extends AbstractIntegrationTest {
         MvcResult confirmed = send("/api/v1/auth/mfa/enroll/confirm", "{\"mfaToken\":\"" + challenge + "\",\"code\":\"" + code(enroll.get("secret").asText(), 0) + "\"}").andExpect(status().isOk()).andReturn();
         JsonNode session = json(confirmed);
         assertThat(session.get("accessToken").asText()).isNotBlank();
-        assertThat(session.get("expiresIn").asLong()).isEqualTo(900_000);
+        assertThat(session.get("expiresIn").asLong()).as("jeton d'accès de 5 minutes").isEqualTo(300_000);
         assertThat(session.get("recoveryCodes")).hasSize(10);
         assertThat(session.get("recoveryCodes").get(0).asText()).matches("[A-Z2-9]{5}-[A-Z2-9]{5}");
         assertThat(session.get("user").get("mfaEnabled").asBoolean()).isTrue();
@@ -292,6 +292,62 @@ class SessionsAndMfaIT extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/v1/auth/refresh").header("Origin", ORIGIN)).andExpect(status().isUnauthorized());              // sans cookie
         mockMvc.perform(post("/api/v1/auth/refresh").header("Origin", ORIGIN).cookie(new Cookie(COOKIE, "invente"))).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/v1/auth/logout").header("Origin", "https://evil.example").cookie(new Cookie(COOKIE, cookie))).andExpect(status().isForbidden());
+    }
+
+    // ── Inactivité : 15 minutes au plus ──────────────────────────────
+
+    /** Durée restante avant l'expiration par inactivité de la dernière session ouverte. */
+    private java.time.Duration idleWindowOfTheLatestSession() {
+        AuthSession stored = sessionRepository.findAll().stream().max(java.util.Comparator.comparing(AuthSession::getCreatedAt)).orElseThrow();
+        return java.time.Duration.between(LocalDateTime.now(), stored.getExpiresAt());
+    }
+
+    @Test
+    void anIdleSession_endsAfterFifteenMinutes_forStaffAndLearners_atLoginAndAtEveryRefresh() throws Exception {
+        MvcResult staffSession = openSession(staff);
+        assertThat(idleWindowOfTheLatestSession()).as("personnel : connexion").isBetween(java.time.Duration.ofMinutes(14), java.time.Duration.ofMinutes(15));
+        assertThat(staffSession.getResponse().getHeader("Set-Cookie")).as("le cookie meurt avec la session").containsPattern("Max-Age=(89\\d|900)");
+        mockMvc.perform(post("/api/v1/auth/refresh").header("Origin", ORIGIN).cookie(new Cookie(COOKIE, cookieValue(staffSession)))).andExpect(status().isOk());
+        assertThat(idleWindowOfTheLatestSession()).as("personnel : après rafraîchissement").isBetween(java.time.Duration.ofMinutes(14), java.time.Duration.ofMinutes(15));
+
+        MvcResult learnerSession = login("awa@example.com", PASSWORD);
+        assertThat(idleWindowOfTheLatestSession()).as("apprenant : connexion").isBetween(java.time.Duration.ofMinutes(14), java.time.Duration.ofMinutes(15));
+        assertThat(learnerSession.getResponse().getHeader("Set-Cookie")).containsPattern("Max-Age=(89\\d|900)");
+        mockMvc.perform(post("/api/v1/auth/refresh").header("Origin", ORIGIN).cookie(new Cookie(COOKIE, cookieValue(learnerSession)))).andExpect(status().isOk());
+        assertThat(idleWindowOfTheLatestSession()).as("apprenant : après rafraîchissement").isBetween(java.time.Duration.ofMinutes(14), java.time.Duration.ofMinutes(15));
+    }
+
+    @Test
+    void aSessionIdleForMoreThanTheWindow_cannotBeRefreshed_butOneJustInsideItCan() throws Exception {
+        String cookie = cookieValue(login("awa@example.com", PASSWORD));
+        AuthSession stored = sessionRepository.findAll().get(0);
+
+        stored.setExpiresAt(LocalDateTime.now().plusMinutes(1));   // dernière activité il y a 14 minutes
+        sessionRepository.saveAndFlush(stored);
+        MvcResult stillOpen = mockMvc.perform(post("/api/v1/auth/refresh").header("Origin", ORIGIN).cookie(new Cookie(COOKIE, cookie)))
+                .andExpect(status().isOk()).andReturn();
+
+        stored = sessionRepository.findAll().get(0);
+        stored.setExpiresAt(LocalDateTime.now().minusSeconds(1));   // dernière activité il y a plus de 15 minutes
+        sessionRepository.saveAndFlush(stored);
+        mockMvc.perform(post("/api/v1/auth/refresh").header("Origin", ORIGIN).cookie(new Cookie(COOKIE, cookieValue(stillOpen)))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aMisconfiguredIdleWindow_cannotExceedFifteenMinutes() throws Exception {
+        Object staffBefore = ReflectionTestUtils.getField(sessionService, "staffIdleMinutes");
+        Object learnerBefore = ReflectionTestUtils.getField(sessionService, "learnerIdleMinutes");
+        try {
+            ReflectionTestUtils.setField(sessionService, "staffIdleMinutes", 480);        // l'ancien réglage : 8 h
+            ReflectionTestUtils.setField(sessionService, "learnerIdleMinutes", 20_160);   // l'ancien réglage : 14 jours
+            openSession(staff);
+            assertThat(idleWindowOfTheLatestSession()).isLessThanOrEqualTo(java.time.Duration.ofMinutes(15));
+            login("awa@example.com", PASSWORD);
+            assertThat(idleWindowOfTheLatestSession()).isLessThanOrEqualTo(java.time.Duration.ofMinutes(15));
+        } finally {
+            ReflectionTestUtils.setField(sessionService, "staffIdleMinutes", staffBefore);
+            ReflectionTestUtils.setField(sessionService, "learnerIdleMinutes", learnerBefore);
+        }
     }
 
     @Test

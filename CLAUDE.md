@@ -483,7 +483,7 @@ Toutes les méthodes sont `@Async` sauf `notifyPasswordResetEmail`.
 ## Config (application.yml) — variables d'env
 ```
 DB_URL, DB_USER, DB_PASSWORD
-JWT_SECRET, JWT_EXPIRATION (défaut 86400000 ms = 24h — ATTENTION: en millisecondes)
+JWT_SECRET, JWT_EXPIRATION (défaut 300000 ms = 5 min, plafonné à 15 min par le code — ATTENTION: en millisecondes)
 CORS_ALLOWED_ORIGINS (défaut localhost:5173,3000,8080)
 MINIO_ENDPOINT, MINIO_ROOT_USER, MINIO_ROOT_PASSWORD, MINIO_BUCKET (défaut "media")
 SLACK_WEBHOOK_URL
@@ -509,7 +509,7 @@ RECAPTCHA_SECRET_KEY
 7. **PAS de FetchType.EAGER** sur les relations — toujours LAZY.
 8. **PAS de @AllArgsConstructor sur les entités** — réservé aux DTOs.
 9. **PAS de `ResponseEntity<Page<XxxResponse>>` brut** — toujours envelopper dans `ApiResponse.page(...)`.
-10. **JWT_EXPIRATION en millisecondes** — `3600` = 3,6 secondes. Valeur correcte : `86400000` (24h) ou `3600000` (1h).
+10. **JWT_EXPIRATION en millisecondes** — `3600` = 3,6 secondes. Valeur correcte : `300000` (5 min, défaut) ; le code ramène toute valeur à 1–15 minutes (jamais 24 h).
 
 ---
 

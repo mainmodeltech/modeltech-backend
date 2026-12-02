@@ -57,7 +57,7 @@ public class IpRateLimiter {
                          @Value("${app.rate-limit.login.per-hour:30}") int loginPerHour,
                          @Value("${app.rate-limit.verify.per-hour:120}") int verifyPerHour,
                          @Value("${app.rate-limit.token-view.per-hour:120}") int tokenViewPerHour,
-                         @Value("${app.rate-limit.refresh.per-hour:1200}") int refreshPerHour) {
+                         @Value("${app.rate-limit.refresh.per-hour:3000}") int refreshPerHour) {
         this.perHour = perHour;
         this.loginPerHour = loginPerHour;
         this.verifyPerHour = verifyPerHour;

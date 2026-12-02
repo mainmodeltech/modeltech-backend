@@ -26,7 +26,7 @@ import java.util.UUID;
 /**
  * Émission et lecture des JWT.
  *
- * <p><b>Jeton d'accès</b> (courte durée, {@code app.jwt.expiration}, 15 min par défaut) : {@code sub} (e-mail),
+ * <p><b>Jeton d'accès</b> (courte durée, {@code app.jwt.expiration}, 5 min par défaut, 15 min au plus) : {@code sub} (e-mail),
  * {@code roles}, {@code uty} (ADMIN ou LEARNER), {@code sid} (session), {@code sv} (version de sécurité du
  * compte : un changement de mot de passe, de rôle, une désactivation ou une réinitialisation du MFA l'incrémente
  * et invalide tous les jetons déjà émis), {@code mfa} (le second facteur a été validé). La session se prolonge
@@ -67,7 +67,10 @@ public class JwtTokenProvider {
     @Value("${app.jwt.previous-secret:}")
     private String previousSecret;
 
-    @Value("${app.jwt.expiration:900000}")
+    /** Plafond dur de la durée d'un jeton d'accès : une variable d'environnement mal réglée (ex. 24 h) ne peut pas le rallonger. */
+    public static final long MAX_ACCESS_TOKEN_MS = 15 * 60 * 1000L;
+
+    @Value("${app.jwt.expiration:300000}")
     private long jwtExpiration;
 
     @Value("${app.auth.mfa.challenge-minutes:5}")
@@ -84,6 +87,11 @@ public class JwtTokenProvider {
 
     @PostConstruct
     void init() {
+        if (jwtExpiration > MAX_ACCESS_TOKEN_MS || jwtExpiration < 60_000) {
+            long corrected = Math.max(60_000, Math.min(jwtExpiration, MAX_ACCESS_TOKEN_MS));
+            log.warn("JWT_EXPIRATION = {} ms hors des limites autorisées (1 à 15 minutes) : ramenée à {} ms.", jwtExpiration, corrected);
+            jwtExpiration = corrected;
+        }
         int bytes = jwtSecret == null ? 0 : jwtSecret.getBytes(StandardCharsets.UTF_8).length;
         if (bytes < 64) {
             // Pas d'arret du demarrage (le site public doit rester servi) : mais aucune connexion ne fonctionnera
