@@ -107,9 +107,10 @@ app:
       encryption-key: ${MFA_ENCRYPTION_KEY:}
       challenge-minutes: ${AUTH_MFA_CHALLENGE_MINUTES:5}
     refresh:
-      staff-idle-hours: ${AUTH_REFRESH_STAFF_IDLE_HOURS:8}
+      # Inactivite tolerée avant deconnexion (minutes) : 15 au plus, plafond dur dans AuthSessionService
+      staff-idle-minutes: ${AUTH_REFRESH_STAFF_IDLE_MINUTES:15}
       staff-max-days: ${AUTH_REFRESH_STAFF_MAX_DAYS:7}
-      learner-idle-days: ${AUTH_REFRESH_LEARNER_IDLE_DAYS:14}
+      learner-idle-minutes: ${AUTH_REFRESH_LEARNER_IDLE_MINUTES:15}
       learner-max-days: ${AUTH_REFRESH_LEARNER_MAX_DAYS:60}
     cookie:
       secure: ${AUTH_COOKIE_SECURE:true}      # false uniquement en developpement local (HTTP)
@@ -122,8 +123,9 @@ app:
     secret: ${JWT_SECRET}
     # Ancien secret, accepte en lecture pendant une rotation de cle (laisser vide hors rotation)
     previous-secret: ${JWT_PREVIOUS_SECRET:}
-    # Jeton d'acces : 15 minutes ; la session se prolonge par le cookie de rafraichissement (app.auth.refresh.*)
-    expiration: ${JWT_EXPIRATION:900000}
+    # Jeton d'acces : 5 minutes (plafond dur de 15 minutes dans JwtTokenProvider) ; la session se prolonge par le cookie de
+    # rafraichissement tant que la personne est active (app.auth.refresh.*, 15 minutes d'inactivite au plus)
+    expiration: ${JWT_EXPIRATION:300000}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,http://localhost:8080}
   mail:

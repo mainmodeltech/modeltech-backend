@@ -22,27 +22,46 @@ import java.util.UUID;
  * Sessions de connexion et jetons de rafraîchissement : une session par appareil, jeton à usage unique qui change
  * à chaque rafraîchissement (rotation), détection du rejeu, révocation individuelle ou totale.
  *
- * <p>Durées : personnel — inactivité 8 h, session 7 jours au plus ; apprenants — 14 jours d'inactivité, 60 jours au plus
- * ({@code app.auth.refresh.*}).
+ * <p>Durées : <b>15 minutes d'inactivité au plus</b> (personnel comme apprenants), puis la session est terminée ; elle ne se prolonge que
+ * tant que le site rafraîchit (activité de la personne). Plafond absolu : personnel 7 jours, apprenants 60 jours
+ * ({@code app.auth.refresh.*}). La fenêtre d'inactivité ne peut jamais dépasser {@value #MAX_IDLE_MINUTES} minutes, quelle que soit la
+ * configuration.
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class AuthSessionService {
 
+    /** Plafond dur de l'inactivité tolérée : une variable d'environnement mal réglée ne peut pas rallonger la session. */
+    public static final int MAX_IDLE_MINUTES = 15;
+
     private final AuthSessionRepository repository;
 
-    @Value("${app.auth.refresh.staff-idle-hours:8}")
-    private int staffIdleHours;
+    @Value("${app.auth.refresh.staff-idle-minutes:15}")
+    private int staffIdleMinutes;
 
     @Value("${app.auth.refresh.staff-max-days:7}")
     private int staffMaxDays;
 
-    @Value("${app.auth.refresh.learner-idle-days:14}")
-    private int learnerIdleDays;
+    @Value("${app.auth.refresh.learner-idle-minutes:15}")
+    private int learnerIdleMinutes;
 
     @Value("${app.auth.refresh.learner-max-days:60}")
     private int learnerMaxDays;
+
+    /** Fenêtre d'inactivité d'un type de compte : au moins 1 minute, jamais plus que {@link #MAX_IDLE_MINUTES}. */
+    private long idleMinutes(boolean staff) {
+        int configured = staff ? staffIdleMinutes : learnerIdleMinutes;
+        return Math.max(1, Math.min(configured, MAX_IDLE_MINUTES));
+    }
+
+    @jakarta.annotation.PostConstruct
+    void checkConfiguration() {
+        if (staffIdleMinutes > MAX_IDLE_MINUTES || learnerIdleMinutes > MAX_IDLE_MINUTES) {
+            log.warn("Inactivité de session réglée à {} (personnel) / {} (apprenants) minutes : ramenée à {} minutes au plus.",
+                    staffIdleMinutes, learnerIdleMinutes, MAX_IDLE_MINUTES);
+        }
+    }
 
     /** Deux onglets qui rafraîchissent presque en même temps présentent le même jeton : toléré quelques secondes. */
     @Value("${app.auth.refresh.grace-seconds:10}")
@@ -63,7 +82,7 @@ public class AuthSessionService {
         session.setSubjectType(subjectType);
         session.setSubjectId(subjectId);
         session.setTokenHash(sha256(raw));
-        session.setExpiresAt(now.plusHours(staff ? staffIdleHours : learnerIdleDays * 24L));
+        session.setExpiresAt(now.plusMinutes(idleMinutes(staff)));
         session.setMaxExpiresAt(now.plusDays(staff ? staffMaxDays : learnerMaxDays));
         session.setMfaVerified(mfaVerified);
         session.setIp(client.ip());
@@ -84,7 +103,7 @@ public class AuthSessionService {
             AuthSession session = current.get();
             if (!session.isActive(now)) return Optional.empty();
             boolean staff = AuthSession.ADMIN.equals(session.getSubjectType());
-            LocalDateTime idle = now.plusHours(staff ? staffIdleHours : learnerIdleDays * 24L);
+            LocalDateTime idle = now.plusMinutes(idleMinutes(staff));
             String next = TokenUtils.randomToken();
             session.setPreviousTokenHash(hash);
             session.setTokenHash(sha256(next));
