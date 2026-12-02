@@ -69,6 +69,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final RegistrationRepository registrationRepository;
     private final com.modeltech.datamasteryhub.modules.training.service.PaymentStanding standing;
     private final com.modeltech.datamasteryhub.modules.training.service.PaymentDeadlineNotifier deadlineNotifier;
+    private final com.modeltech.datamasteryhub.modules.training.repository.PaymentNoticeLogRepository noticeLogRepository;
     private final PaymentRepository paymentRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final BootcampSessionRepository sessionRepository;
@@ -521,6 +522,74 @@ public class PaymentServiceImpl implements PaymentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce paiement n'est pas en attente de règlement.");
         }
         sendReminder(payment, reg, LocalDateTime.now(), true);
+        return paymentMapper.toAdmin(payment);
+    }
+
+    @Override
+    @Transactional
+    public AdminPaymentResponse extendDueDate(UUID paymentId, com.modeltech.datamasteryhub.modules.training.dto.request.ExtendDueDateRequest request,
+                                              String actor) {
+        Payment payment = getPayment(paymentId);
+        Registration reg = payment.getRegistration();
+        boolean open = payment.getStatus() == PaymentStatus.PENDING
+                && (reg.getStatus() == RegistrationStatus.PAYMENT_PENDING || reg.getStatus() == RegistrationStatus.CONFIRMED);
+        if (!open) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Seule une échéance en attente de règlement peut être prolongée.");
+        }
+        LocalDate newDue = request.getDueDate();
+        LocalDate old = payment.getDueDate();
+        if (newDue.isBefore(standing.today())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La nouvelle date limite ne peut pas être dans le passé.");
+        }
+        if (old != null && !newDue.isAfter(old)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La nouvelle date limite doit être postérieure à l'actuelle (" + old + ").");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        payment.setDueDate(newDue);
+        // Le lien reste valable jusqu'à la nouvelle échéance plus la durée habituelle ; on ne le raccourcit jamais
+        LocalDateTime from = newDue.atStartOfDay().isAfter(now) ? newDue.atStartOfDay() : now;
+        LocalDateTime validUntil = from.plusDays(linkValidityDays);
+        if (payment.getTokenExpiresAt() == null || payment.getTokenExpiresAt().isBefore(validUntil)) payment.setTokenExpiresAt(validUntil);
+        // Le calendrier J-7 / J-2 / jour J et les relances repartent pour la nouvelle date
+        payment.setReminderCount(0);
+        payment.setLastReminderAt(null);
+        noticeLogRepository.deleteAllByPaymentId(payment.getId());
+        paymentRepository.save(payment);
+
+        String reason = request.getReason().trim();
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("registrationId", reg.getId().toString());
+        details.put("ancienneDate", String.valueOf(old));
+        details.put("nouvelleDate", newDue.toString());
+        details.put("motif", reason);
+        audit.record(AuditAction.PAYMENT_DUE_EXTENDED, "Payment", payment.getId(),
+                "Date limite de l'échéance " + payment.getInstallmentNumber() + "/" + payment.getInstallmentCount() + " de " + person(reg)
+                        + " prolongée du " + old + " au " + newDue + " : " + reason,
+                details, null);
+        log.info("Échéance {} de {} prolongée du {} au {} par {}", payment.getInstallmentNumber(), reg.getEmail(), old, newDue, actor);
+        return paymentMapper.toAdmin(payment);
+    }
+
+    @Override
+    @Transactional
+    public AdminPaymentResponse renewLink(UUID paymentId, String actor) {
+        Payment payment = getPayment(paymentId);
+        Registration reg = payment.getRegistration();
+        boolean open = (payment.getStatus() == PaymentStatus.PENDING || payment.getStatus() == PaymentStatus.DECLARED)
+                && (reg.getStatus() == RegistrationStatus.PAYMENT_PENDING || reg.getStatus() == RegistrationStatus.PAYMENT_TO_CONFIRM
+                || reg.getStatus() == RegistrationStatus.CONFIRMED);
+        if (!open) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce paiement n'a pas de lien à renouveler.");
+        }
+        LocalDateTime validUntil = LocalDateTime.now().plusDays(linkValidityDays);
+        if (payment.getTokenExpiresAt() == null || payment.getTokenExpiresAt().isBefore(validUntil)) {
+            payment.setTokenExpiresAt(validUntil);
+            paymentRepository.save(payment);
+        }
+        audit.record(AuditAction.PAYMENT_LINK_RENEWED, "Payment", payment.getId(),
+                "Lien de paiement de l'échéance " + payment.getInstallmentNumber() + "/" + payment.getInstallmentCount() + " de " + person(reg)
+                        + " renouvelé jusqu'au " + payment.getTokenExpiresAt().toLocalDate());
         return paymentMapper.toAdmin(payment);
     }
 

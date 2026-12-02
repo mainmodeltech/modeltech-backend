@@ -28,6 +28,9 @@ public interface NotificationService {
      */
     void sendPaymentDeadlineEmail(PaymentNotice notice, PaymentNoticeStage stage, boolean mentionSuspension);
 
+    /** Récapitulatif quotidien envoyé à l'équipe : échéances du jour et accès suspendus (jamais envoyé s'il n'y a rien à signaler). */
+    void sendPaymentRecapEmail(PaymentRecap recap);
+
     /** Le paiement déclaré n'a pas pu être vérifié : le candidat doit le refaire. */
     void sendPaymentRejectedEmail(PaymentNotice notice);
 

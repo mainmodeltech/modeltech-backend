@@ -54,6 +54,17 @@ public interface PaymentService {
 
     AdminPaymentResponse remind(UUID paymentId);
 
+    /**
+     * Prolonge la date limite d'une échéance en attente (délai accordé, paiement annoncé). Rouvre l'accès d'une personne suspendue,
+     * rend le lien de paiement valable jusqu'à la nouvelle date, et relance le calendrier J-7 / J-2 / jour J pour cette date.
+     * Motif obligatoire, tracé dans le journal d'audit.
+     */
+    AdminPaymentResponse extendDueDate(UUID paymentId, com.modeltech.datamasteryhub.modules.training.dto.request.ExtendDueDateRequest request,
+                                       String actor);
+
+    /** Rend de nouveau valable le lien de paiement d'une échéance en attente ou déclarée (lien expiré). */
+    AdminPaymentResponse renewLink(UUID paymentId, String actor);
+
     /** Consigne le remboursement d'une échéance confirmée ; si plus rien n'est payé, l'inscription est annulée. */
     AdminPaymentResponse refund(UUID paymentId, String reason, String actor);
 

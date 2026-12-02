@@ -6,6 +6,7 @@ import com.modeltech.datamasteryhub.modules.notification.service.EmailNotifier;
 import com.modeltech.datamasteryhub.modules.notification.service.InvoiceNotice;
 import com.modeltech.datamasteryhub.modules.notification.service.PaymentNotice;
 import com.modeltech.datamasteryhub.modules.notification.service.PaymentNoticeStage;
+import com.modeltech.datamasteryhub.modules.notification.service.PaymentRecap;
 import com.modeltech.datamasteryhub.modules.notification.service.ResilientMailSender;
 import com.modeltech.datamasteryhub.modules.notification.service.TemplatedMailer;
 import com.modeltech.datamasteryhub.modules.notification.template.EmailRenderer;
@@ -124,6 +125,29 @@ class EmailNotifierTest {
         assertThat(sent.get(sent.size() - 1).getSubject()).startsWith("Votre accès à la formation est rétabli");
         assertThat(last().html).contains("est rétabli").contains("/espace").doesNotContain("/paiement/Xk2f9");
         preview("echeance-retabli");
+    }
+
+    @Test
+    void paymentRecap_goesToTheTeam_listsBothSections_andIsNeverSentEmpty() throws Exception {
+        var due = new PaymentRecap.Line("Awa Diop", "Power BI", "échéance 2/3 · 50000 XOF");
+        var late = new PaymentRecap.Line("Moussa Fall", "Data Analyst", "échéance 2/2 · 50000 XOF · 17 jour(s) de retard");
+
+        notifier.sendPaymentRecapEmail(new PaymentRecap(1, List.of(due), 30, List.of(late), "ON"));
+        assertThat(types).containsExactly("INTERNAL_PAYMENT_RECAP");
+        assertThat(sent.get(0).getAllRecipients()[0].toString()).isEqualTo("equipe@model-technologie.com");
+        assertThat(sent.get(0).getSubject()).isEqualTo("Échéances du jour : 1 à régler, 30 accès suspendu(s)");
+        MailParts mail = last();
+        assertThat(mail.html).contains("Échéances du jour (1)").contains("Accès suspendus (30)").contains("Awa Diop").contains("Moussa Fall")
+                .contains("… et 29 autre(s)").contains("/admin/paiements");
+        preview("echeances-recap");
+
+        notifier.sendPaymentRecapEmail(new PaymentRecap(0, List.of(), 2, List.of(late), "DRY_RUN"));
+        assertThat(sent.get(1).getSubject()).contains("accès concerné(s)");
+        assertThat(last().html).contains("Mode à blanc : 2 accès seraient suspendus").doesNotContain("Échéances du jour (");
+
+        int before = sent.size();
+        notifier.sendPaymentRecapEmail(new PaymentRecap(0, List.of(), 0, List.of(), "ON"));
+        assertThat(sent).as("jamais de récapitulatif vide").hasSize(before);
     }
 
     @Test

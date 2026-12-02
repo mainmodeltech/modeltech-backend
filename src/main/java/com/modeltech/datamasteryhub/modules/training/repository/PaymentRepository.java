@@ -48,6 +48,19 @@ public interface PaymentRepository extends SoftDeleteRepository<Payment, UUID> {
             """)
     List<Payment> findAllOverdue(@Param("before") java.time.LocalDate before);
 
+    /** Échéances en attente dont la date limite est ce jour (récapitulatif quotidien de l'équipe). */
+    @Query("""
+            SELECT p FROM Payment p
+            JOIN FETCH p.registration r
+            WHERE p.isDeleted = false AND r.isDeleted = false
+              AND p.status = com.modeltech.datamasteryhub.modules.training.enums.PaymentStatus.PENDING
+              AND p.dueDate = :day
+              AND r.status IN (com.modeltech.datamasteryhub.modules.training.enums.RegistrationStatus.PAYMENT_PENDING,
+                               com.modeltech.datamasteryhub.modules.training.enums.RegistrationStatus.CONFIRMED)
+            ORDER BY r.lastName ASC, r.firstName ASC
+            """)
+    List<Payment> findDueOn(@Param("day") java.time.LocalDate day);
+
     @Query("""
             SELECT p FROM Payment p
             WHERE p.isDeleted = false

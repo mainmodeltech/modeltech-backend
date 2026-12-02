@@ -222,6 +222,30 @@ public class EmailNotifier {
         mailer.send(n.to(), title + " — " + formation, b.build(), "PAYMENT_DEADLINE");
     }
 
+    /** Récapitulatif quotidien pour l'équipe : échéances du jour et accès suspendus (ou qui le seraient en mode à blanc). */
+    public void sendPaymentRecapEmail(PaymentRecap r) {
+        if (r.isEmpty() || internalEmail == null || internalEmail.isBlank()) return;
+        boolean enforced = "ON".equals(r.suspensionMode());
+        EmailContent.Builder b = EmailContent.builder("Échéances de paiement : récapitulatif du jour")
+                .preheader(r.dueTodayTotal() + " échéance(s) aujourd'hui, " + r.suspendedTotal() + (enforced ? " accès suspendu(s)" : " accès concerné(s)"))
+                .greeting("Bonjour,");
+        if (r.dueTodayTotal() > 0) {
+            b.paragraph("**Échéances du jour (" + r.dueTodayTotal() + ")** : à régler aujourd'hui. La suspension n'intervient que demain.");
+            b.details(r.dueToday().stream().map(l -> entry(l.who() + " — " + l.formation(), l.detail())).toList());
+            if (r.dueTodayTotal() > r.dueToday().size()) b.paragraph("… et " + (r.dueTodayTotal() - r.dueToday().size()) + " autre(s) : voir la page Paiements.");
+        }
+        if (r.suspendedTotal() > 0) {
+            b.paragraph(enforced
+                    ? "**Accès suspendus (" + r.suspendedTotal() + ")** : ces personnes n'accèdent plus à leur formation. L'accès revient dès que le paiement est confirmé, ou si vous prolongez la date limite."
+                    : "**Mode à blanc : " + r.suspendedTotal() + " accès seraient suspendus** (rien n'est coupé tant que la suspension n'est pas activée).");
+            b.details(r.suspended().stream().map(l -> entry(l.who() + " — " + l.formation(), l.detail())).toList());
+            if (r.suspendedTotal() > r.suspended().size()) b.paragraph("… et " + (r.suspendedTotal() - r.suspended().size()) + " autre(s) : voir la page Paiements.");
+        }
+        b.button("Ouvrir les paiements", admin("/admin/paiements")).noSignature();
+        mailer.send(internalEmail, "Échéances du jour : " + r.dueTodayTotal() + " à régler, " + r.suspendedTotal()
+                + (enforced ? " accès suspendu(s)" : " accès concerné(s)"), b.build(), "INTERNAL_PAYMENT_RECAP");
+    }
+
     public void sendPaymentRejectedEmail(PaymentNotice n) {
         String formation = n.bootcampTitle() != null ? n.bootcampTitle() : "votre formation";
         EmailContent content = EmailContent.builder("Nous n'avons pas pu vérifier votre paiement")

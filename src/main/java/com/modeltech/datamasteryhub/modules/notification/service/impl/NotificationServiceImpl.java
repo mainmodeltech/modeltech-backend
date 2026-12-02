@@ -88,6 +88,16 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Async
+    public void sendPaymentRecapEmail(com.modeltech.datamasteryhub.modules.notification.service.PaymentRecap recap) {
+        try {
+            emailNotifier.sendPaymentRecapEmail(recap);
+        } catch (Exception e) {
+            log.error("Erreur e-mail récapitulatif des échéances : {}", e.getMessage());
+        }
+    }
+
+    @Override
+    @Async
     public void sendPaymentRejectedEmail(PaymentNotice notice) {
         try {
             emailNotifier.sendPaymentRejectedEmail(notice);

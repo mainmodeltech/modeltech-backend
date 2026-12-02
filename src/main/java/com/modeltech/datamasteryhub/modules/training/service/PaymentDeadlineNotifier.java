@@ -3,6 +3,7 @@ package com.modeltech.datamasteryhub.modules.training.service;
 import com.modeltech.datamasteryhub.modules.notification.service.NotificationService;
 import com.modeltech.datamasteryhub.modules.notification.service.PaymentNotice;
 import com.modeltech.datamasteryhub.modules.notification.service.PaymentNoticeStage;
+import com.modeltech.datamasteryhub.modules.notification.service.PaymentRecap;
 import com.modeltech.datamasteryhub.modules.training.entity.Enrollment;
 import com.modeltech.datamasteryhub.modules.training.entity.Payment;
 import com.modeltech.datamasteryhub.modules.training.entity.PaymentNoticeLog;
@@ -18,7 +19,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -37,6 +40,8 @@ import java.util.Set;
 public class PaymentDeadlineNotifier {
 
     private static final Set<EnrollmentStatus> HAS_ACCESS = Set.of(EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED);
+    /** Lignes détaillées par section du récapitulatif (le reste est annoncé en total). */
+    private static final int RECAP_MAX_LINES = 25;
 
     private final PaymentRepository paymentRepository;
     private final PaymentNoticeLogRepository noticeLog;
@@ -45,6 +50,10 @@ public class PaymentDeadlineNotifier {
     private final PaymentMapper paymentMapper;
     private final PaymentStanding standing;
     private final PaymentSuspensionPolicy suspension;
+
+    /** Durée de validité d'un lien de paiement renouvelé, comptée à partir d'aujourd'hui. */
+    @org.springframework.beans.factory.annotation.Value("${app.payment.link-validity-days:30}")
+    private int linkValidityDays;
 
     /**
      * Calendrier avant l'échéance (J-7, J-2, jour J). Ne s'applique qu'aux vraies échéances ({@link PaymentStanding#usesDeadlineCalendar}) :
@@ -91,6 +100,13 @@ public class PaymentDeadlineNotifier {
             Registration reg = p.getRegistration();
             if (!hasAccess(reg)) continue;   // rien à suspendre tant que le premier paiement n'a pas ouvert l'accès
 
+            // Une personne suspendue doit toujours pouvoir payer : un lien expiré est renouvelé (mode ON seulement, c'est une écriture)
+            if (mode == PaymentSuspensionPolicy.Mode.ON && linkExpired(p, today)) {
+                p.setTokenExpiresAt(LocalDateTime.now().plusDays(linkValidityDays));
+                paymentRepository.save(p);
+                log.info("Lien de paiement de {} renouvelé (échéance {}/{} en retard)", reg.getEmail(), p.getInstallmentNumber(), p.getInstallmentCount());
+            }
+
             if (mode == PaymentSuspensionPolicy.Mode.DRY_RUN) {
                 log.info("[suspension, mode à blanc] {} serait suspendu : {} — échéance {}/{} de {} {} due le {} ({} jour(s) de retard)",
                         reg.getEmail(), reg.getBootcampTitle(), p.getInstallmentNumber(), p.getInstallmentCount(), p.getAmount(), p.getCurrency(),
@@ -98,16 +114,41 @@ public class PaymentDeadlineNotifier {
                 continue;
             }
             if (noticeLog.existsByPaymentIdAndStage(p.getId(), PaymentNoticeStage.OVERDUE)) continue;
-            if (linkExpired(p, today)) {
-                log.warn("Suspension de {} : lien de paiement expiré, e-mail non envoyé (à renouveler depuis l'administration)", reg.getEmail());
-                continue;
-            }
             notificationService.sendPaymentDeadlineEmail(notice(reg, p), PaymentNoticeStage.OVERDUE, true);
             noticeLog.save(new PaymentNoticeLog(p, PaymentNoticeStage.OVERDUE));
             sent++;
         }
         if (sent > 0) log.info("{} e-mail(s) de suspension d'accès envoyé(s)", sent);
         return sent;
+    }
+
+    /**
+     * Récapitulatif quotidien pour l'équipe : échéances du jour (la suspension n'intervient que demain) et accès suspendus ou, hors du
+     * mode {@code ON}, accès qui le seraient. Rien n'est envoyé s'il n'y a rien à signaler.
+     *
+     * @return vrai si un récapitulatif a été envoyé
+     */
+    @Transactional(readOnly = true)
+    public boolean sendTeamRecap(LocalDate today) {
+        List<Payment> dueToday = paymentRepository.findDueOn(today);
+        PaymentSuspensionPolicy.Mode mode = suspension.mode();
+        List<Payment> overdue = mode == PaymentSuspensionPolicy.Mode.OFF ? List.of()
+                : paymentRepository.findAllOverdue(standing.overdueBefore(today)).stream().filter(p -> hasAccess(p.getRegistration())).toList();
+
+        PaymentRecap recap = new PaymentRecap(
+                dueToday.size(), dueToday.stream().limit(RECAP_MAX_LINES).map(p -> line(p, today, false)).toList(),
+                overdue.size(), overdue.stream().limit(RECAP_MAX_LINES).map(p -> line(p, today, true)).toList(), mode.name());
+        if (recap.isEmpty()) return false;
+        notificationService.sendPaymentRecapEmail(recap);
+        return true;
+    }
+
+    private PaymentRecap.Line line(Payment p, LocalDate today, boolean withDelay) {
+        Registration r = p.getRegistration();
+        String who = ((r.getFirstName() == null ? "" : r.getFirstName()) + " " + (r.getLastName() == null ? "" : r.getLastName())).trim();
+        String detail = "échéance " + p.getInstallmentNumber() + "/" + p.getInstallmentCount() + " · " + p.getAmount() + " " + p.getCurrency()
+                + (withDelay ? " · " + standing.daysOverdue(p, today) + " jour(s) de retard" : "");
+        return new PaymentRecap.Line(who, r.getBootcampTitle() == null ? "—" : r.getBootcampTitle(), detail);
     }
 
     /**

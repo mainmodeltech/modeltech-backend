@@ -80,6 +80,22 @@ Retour arrière immédiat : repasser en `OFF` (les accès reviennent aussitôt, 
   évaluations, avec « Régler maintenant » et le lien WhatsApp ; cours marqué « Accès suspendu » sur le tableau de bord.
 - **Administration** (`GET /api/v1/admin/payments/suspensions`, droit `PAYMENTS_VIEW`) : panneau sur la page Paiements.
 
+## Prolonger un délai, lien de paiement, récapitulatif (lot 3)
+
+| Action | Où | Effet |
+|---|---|---|
+| **Prolonger le délai** | `POST /api/v1/admin/payments/{id}/extend` (droit `PAYMENTS_MANAGE`) ; boutons « Prolonger » sur la page Paiements et dans le panneau des suspendus | Nouvelle date limite (postérieure à l'actuelle, pas dans le passé) avec **motif obligatoire**, tracée dans le journal d'audit (`PAYMENT_DUE_EXTENDED`). L'accès revient **aussitôt** ; le lien de paiement est valable jusqu'à la nouvelle date plus la durée habituelle ; le calendrier J-7 / J-2 / jour J et les relances **repartent** pour la nouvelle date. Réservé aux échéances en attente (pas aux déclarées ni payées) |
+| **Renouveler le lien** | `POST /api/v1/admin/payments/{id}/renew-link` (droit `PAYMENTS_MANAGE`) | Rend de nouveau valable le lien d'une échéance en attente ou déclarée (le **même** lien, déjà envoyé, refonctionne). Journalisé (`PAYMENT_LINK_RENEWED`) |
+| **Lien d'un suspendu** | automatique (mode `ON`) | Au balayage de 9 h, le lien expiré d'une échéance en retard est renouvelé : une personne suspendue peut toujours payer |
+| **Confirmer le paiement** | bouton du panneau des suspendus (action existante) | L'accès revient ; e-mail « Accès rétabli » si la personne avait été prévenue de la suspension |
+
+### Récapitulatif quotidien pour l'équipe
+
+Chaque jour à 9 h (`APP_PAYMENT_REMINDER_CRON`), un e-mail est envoyé à l'adresse de l'équipe (`NOTIFICATION_EMAIL_TO`) avec :
+les **échéances du jour** (la suspension n'intervient que le lendemain) et les **accès suspendus** (mode `ON`) ou **qui le seraient** (mode
+`DRY_RUN`). 25 lignes au plus par section, avec le total. **Rien n'est envoyé s'il n'y a rien à signaler.** En mode `OFF`, seules les
+échéances du jour sont signalées.
+
 ## Variables
 
 | Variable | Défaut | Rôle |

@@ -40,6 +40,11 @@ public class PaymentReminderScheduler {
             log.error("Échec de l'envoi des e-mails de suspension d'accès : {}", e.getMessage(), e);
         }
         try {
+            deadlineNotifier.sendTeamRecap(standing.today());
+        } catch (Exception e) {
+            log.error("Échec de l'envoi du récapitulatif quotidien des échéances : {}", e.getMessage(), e);
+        }
+        try {
             paymentService.sendDueReminders(LocalDateTime.now());
         } catch (Exception e) {
             log.error("Échec de l'envoi des relances de paiement : {}", e.getMessage(), e);

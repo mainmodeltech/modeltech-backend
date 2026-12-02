@@ -10,6 +10,8 @@ public enum AuditAction {
     PAYMENT_RECORDED("Paiements", "Paiement saisi (reçu hors site)"),
     PAYMENT_CONFIRMED("Paiements", "Paiement confirmé"),
     PAYMENT_REJECTED("Paiements", "Paiement refusé"),
+    PAYMENT_DUE_EXTENDED("Paiements", "Date limite d'une échéance prolongée"),
+    PAYMENT_LINK_RENEWED("Paiements", "Lien de paiement renouvelé"),
     REFUND_REQUESTED("Paiements", "Remboursement demandé"),
     REFUND_APPROVED("Paiements", "Remboursement effectué"),
     REFUND_DECLINED("Paiements", "Demande de remboursement refusée ou retirée"),

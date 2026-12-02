@@ -78,6 +78,20 @@ public class AdminPaymentController {
                 paymentService.declineRefund(id, request.getReason(), authentication.getName())));
     }
 
+    /** Prolonge la date limite d'une échéance en attente (délai accordé) : rouvre l'accès d'une personne suspendue. Motif obligatoire. */
+    @PostMapping("/payments/{id}/extend")
+    public ResponseEntity<ApiResponse<AdminPaymentResponse>> extend(
+            @PathVariable UUID id, @Valid @RequestBody com.modeltech.datamasteryhub.modules.training.dto.request.ExtendDueDateRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok("Date limite prolongée", paymentService.extendDueDate(id, request, authentication.getName())));
+    }
+
+    /** Rend de nouveau valable le lien de paiement d'une échéance (lien expiré). */
+    @PostMapping("/payments/{id}/renew-link")
+    public ResponseEntity<ApiResponse<AdminPaymentResponse>> renewLink(@PathVariable UUID id, Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok("Lien de paiement renouvelé", paymentService.renewLink(id, authentication.getName())));
+    }
+
     @PostMapping("/payments/{id}/remind")
     public ResponseEntity<ApiResponse<AdminPaymentResponse>> remind(@PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.ok("Relance envoyée", paymentService.remind(id)));
