@@ -40,6 +40,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -246,6 +247,7 @@ class CourseContentIT extends AbstractIntegrationTest {
         assertThat(lessons.get(0).get("videoEmbedUrl").isNull()).as("lien direct : pas d'intégration").isTrue();
         assertThat(lessons.get(3).get("liveUrl").asText()).isEqualTo("https://meet.example.com/live");
         assertThat(course.get("progress").size()).isZero();
+        assertThat(course.get("locked").asBoolean()).as("cohorte commencée : pas verrouillée").isFalse();
     }
 
     @Test
@@ -255,9 +257,10 @@ class CourseContentIT extends AbstractIntegrationTest {
         mockMvc.perform(get(learnerCourseUrl()).with(user("sans-acces@example.com", "LEARNER")))
                 .andExpect(status().isForbidden());
 
+        // Cohorte pas encore commencée : plus de refus, mais un programme verrouillé (voir les tests « lockedProgramme »)
         enroll("futur@example.com", LocalDate.now().plusDays(10), LocalDate.now().plusDays(70));
         mockMvc.perform(get(learnerCourseUrl()).with(user("futur@example.com", "LEARNER")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.locked").value(true));
 
         enroll("ancien@example.com", LocalDate.now().minusDays(500), LocalDate.now().minusDays(400));
         mockMvc.perform(get(learnerCourseUrl()).with(user("ancien@example.com", "LEARNER")))
@@ -268,6 +271,142 @@ class CourseContentIT extends AbstractIntegrationTest {
                 .content("{\"settings\":{\"accessDuration\":\"LIFETIME\"},\"modules\":[]}")).andExpect(status().isOk());
         mockMvc.perform(get(learnerCourseUrl()).with(user("ancien@example.com", "LEARNER")))
                 .andExpect(status().isOk());
+    }
+
+    // ── Programme verrouillé (cohorte qui n'a pas encore commencé) ───
+
+    private static final String FUTURE = "futur@example.com";
+    private static final String[] SECRETS = {"video.example.com", "vimeo.com", "files.example.com", "meet.example.com", "Texte du cours"};
+
+    private static String programmeWithSecrets() {
+        String live = DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(LocalDateTime.now().plusDays(2).withNano(0));
+        return """
+                {"modules":[
+                  {"title":"Module 1","lessons":[
+                    {"title":"1.1 Intro","subtitle":"Bienvenue","type":"VIDEO","status":"PUBLISHED","durationSeconds":600,"description":"Texte du cours",
+                     "videoUrl":"https://video.example.com/intro",
+                     "resources":[{"name":"Support","fileType":"pdf","url":"https://files.example.com/open.pdf"}]},
+                    {"title":"1.2 Bientôt","type":"VIDEO","status":"SCHEDULED","videoUrl":"https://vimeo.com/123456789/abcdef1234"},
+                    {"title":"1.3 Quiz","type":"QUIZ","status":"PUBLISHED","quiz":{"questionCount":5,"passThreshold":70,"maxAttempts":2}},
+                    {"title":"1.4 Brouillon","type":"VIDEO","status":"DRAFT","videoUrl":"https://video.example.com/draft"},
+                    {"title":"1.5 Live","type":"LIVE","status":"PUBLISHED","liveAt":"%s","liveUrl":"https://meet.example.com/live"}]}]}"""
+                .formatted(live);
+    }
+
+    // ── Aperçu apprenant du personnel ────────────────────────────────
+
+    private String previewUrl() {
+        return url() + "/preview";
+    }
+
+    @Test
+    void staffPreview_showsTheOpenedProgramme_withoutAnyEnrollment_andWritesNothing() throws Exception {
+        save(programmeWithSecrets());   // aucune inscription, aucune cohorte
+        long progressBefore = jdbc.queryForObject("SELECT count(*) FROM lesson_progress", Long.class);
+
+        JsonNode course = json(mockMvc.perform(get(previewUrl()).with(staff("EDITOR")))
+                .andExpect(status().isOk()));
+
+        assertThat(course.get("locked").asBoolean()).isFalse();
+        assertThat(course.get("progress").size()).isZero();
+        JsonNode lessons = course.at("/content/modules/0/lessons");
+        assertThat(titles(lessons)).as("comme l'apprenant : sans le brouillon").containsExactly("1.1 Intro", "1.2 Bientôt", "1.3 Quiz", "1.5 Live");
+        assertThat(lessons.get(1).get("videoUrl").isNull()).as("leçon programmée : contenu retenu, comme pour l'apprenant").isTrue();
+        assertThat(lessons.get(0).get("videoUrl").asText()).as("contenu réellement livré").contains("video.example.com");
+        assertThat(lessons.get(0).get("description").asText()).isEqualTo("Texte du cours");
+        assertThat(lessons.get(0).at("/resources/0/url").asText()).contains("files.example.com");
+        assertThat(lessons.get(3).get("liveUrl").asText()).contains("meet.example.com");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM lesson_progress", Long.class)).isEqualTo(progressBefore);
+    }
+
+    @Test
+    void staffPreview_followsTheSameRightsAsEditing() throws Exception {
+        mockMvc.perform(get(previewUrl())).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(previewUrl()).with(staff("LEARNER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(previewUrl()).with(staff("TRAINER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/formations/" + UUID.randomUUID() + "/content/preview").with(staff("ADMIN")))
+                .andExpect(status().isNotFound());
+
+        Partner mine = partnerRepository.save(TestData.partner("acme", "Acme"));
+        Partner other = partnerRepository.save(TestData.partner("autre", "Autre"));
+        bootcamp.setDeliveredBy(DeliveredBy.PARTNER);
+        bootcamp.setPartner(mine);
+        bootcampRepository.save(bootcamp);
+        adminUserRepository.save(partnerAccount("acme@test.local", mine));
+        adminUserRepository.save(partnerAccount("autre@test.local", other));
+        mockMvc.perform(get(previewUrl()).with(user("acme@test.local", "PARTNER"))).andExpect(status().isOk());
+        mockMvc.perform(get(previewUrl()).with(user("autre@test.local", "PARTNER"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void lockedProgramme_beforeTheStart_listsTheStructureOnly_andDeliversNoContentAtAll() throws Exception {
+        enroll(FUTURE, LocalDate.now().plusDays(10), LocalDate.now().plusDays(70));
+        save(programmeWithSecrets());
+
+        String body = mockMvc.perform(get(learnerCourseUrl()).with(user(FUTURE, "LEARNER")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        for (String secret : SECRETS) assertThat(body).as("jamais livré avant l'ouverture : " + secret).doesNotContain(secret);
+
+        JsonNode course = objectMapper.readTree(body);
+        assertThat(course.get("locked").asBoolean()).isTrue();
+        assertThat(course.get("opensOn").asText()).isEqualTo(LocalDate.now().plusDays(10).toString());
+        assertThat(course.get("progress").size()).isZero();
+
+        JsonNode lessons = course.at("/content/modules/0/lessons");
+        assertThat(titles(lessons)).as("la liste est complète, sans le brouillon").containsExactly("1.1 Intro", "1.2 Bientôt", "1.3 Quiz", "1.5 Live");
+        assertThat(lessons.get(0).get("durationSeconds").asInt()).as("durée visible").isEqualTo(600);
+        assertThat(lessons.get(0).get("type").asText()).isEqualTo("VIDEO");
+        assertThat(lessons.get(0).at("/resources/0/name").asText()).as("nom de la ressource visible").isEqualTo("Support");
+        assertThat(lessons.get(2).at("/quiz/questionCount").asInt()).isEqualTo(5);
+        assertThat(lessons.get(3).get("liveAt").isNull()).as("la date du live est visible").isFalse();
+        for (JsonNode lesson : lessons) {
+            assertThat(lesson.get("videoUrl").isNull()).isTrue();
+            assertThat(lesson.get("videoEmbedUrl").isNull()).isTrue();
+            assertThat(lesson.get("liveUrl").isNull()).isTrue();
+            assertThat(lesson.get("description").isNull()).isTrue();
+            for (JsonNode resource : lesson.get("resources")) assertThat(resource.get("url").isNull()).isTrue();
+        }
+    }
+
+    @Test
+    void lockedProgramme_opensItselfOnTheStartDate_andOnlyTheCourseListingIsOpenBeforeIt() throws Exception {
+        enroll(FUTURE, LocalDate.now().plusDays(10), LocalDate.now().plusDays(70));
+        enroll("awa@example.com", LocalDate.now().minusDays(1), LocalDate.now().plusDays(60));
+        save(programmeWithSecrets());
+
+        // La cohorte déjà commencée n'est pas verrouillée : contenu complet, comme avant
+        JsonNode open = json(mockMvc.perform(get(learnerCourseUrl()).with(user("awa@example.com", "LEARNER"))).andExpect(status().isOk()));
+        assertThat(open.get("locked").asBoolean()).isFalse();
+        assertThat(open.get("opensOn").isNull()).isTrue();
+        assertThat(open.at("/content/modules/0/lessons/0/videoUrl").asText()).isEqualTo("https://video.example.com/intro");
+
+        // Avant l'ouverture, tout le reste reste fermé
+        RequestPostProcessor future = user(FUTURE, "LEARNER");
+        JsonNode locked = json(mockMvc.perform(get(learnerCourseUrl()).with(future)).andExpect(status().isOk()));
+        String lessonId = locked.at("/content/modules/0/lessons/0/id").asText();
+        String quizId = locked.at("/content/modules/0/lessons/2/id").asText();
+        progress(lessonId, future, "{\"completed\":true,\"positionSeconds\":0}").andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/learner/lessons/" + lessonId + "/questions").with(future)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/learner/formations/" + bootcamp.getId() + "/evaluations").with(future)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/learner/quizzes/" + quizId + "/attempts").with(future)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/learner/resources").with(future)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void liveLinks_areNotDeliveredBeforeTheStart_inTheCalendarNorOnTheDashboard() throws Exception {
+        enroll(FUTURE, LocalDate.now().plusDays(10), LocalDate.now().plusDays(70));
+        enroll("awa@example.com", LocalDate.now().minusDays(1), LocalDate.now().plusDays(60));
+        save(programmeWithSecrets());
+
+        JsonNode future = json(mockMvc.perform(get("/api/v1/learner/calendar").with(user(FUTURE, "LEARNER"))).andExpect(status().isOk()));
+        assertThat(future.size()).as("le live est listé (date, titre)").isEqualTo(1);
+        assertThat(future.get(0).get("joinUrl").isNull()).as("mais sans lien de connexion").isTrue();
+        JsonNode futureDash = json(mockMvc.perform(get("/api/v1/learner/dashboard").with(user(FUTURE, "LEARNER"))).andExpect(status().isOk()));
+        assertThat(futureDash.at("/courses/0/status").asText()).isEqualTo("UPCOMING");
+        for (JsonNode live : futureDash.get("lives")) assertThat(live.get("joinUrl").isNull()).isTrue();
+
+        JsonNode open = json(mockMvc.perform(get("/api/v1/learner/calendar").with(user("awa@example.com", "LEARNER"))).andExpect(status().isOk()));
+        assertThat(open.get(0).get("joinUrl").asText()).as("cohorte ouverte : lien livré comme avant").isEqualTo("https://meet.example.com/live");
     }
 
     @Test

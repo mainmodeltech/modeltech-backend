@@ -1,6 +1,7 @@
 package com.modeltech.datamasteryhub.modules.course.controller;
 
 import com.modeltech.datamasteryhub.modules.course.dto.CourseContentPayload;
+import com.modeltech.datamasteryhub.modules.course.dto.LearnerPayloads;
 import com.modeltech.datamasteryhub.modules.course.service.CourseContentService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,12 @@ public class AdminCourseContentController {
     @GetMapping
     public CourseContentPayload get(@PathVariable UUID formationId, Authentication authentication) {
         return courseContentService.getAdminContent(formationId, authentication.getName(), roles(authentication));
+    }
+
+    /** Aperçu apprenant : le programme tel que l'apprenant le voit une fois son accès ouvert (lecture seule, sans inscription). */
+    @GetMapping("/preview")
+    public LearnerPayloads.LearnerCourse preview(@PathVariable UUID formationId, Authentication authentication) {
+        return courseContentService.getPreview(formationId, authentication.getName(), roles(authentication));
     }
 
     @PutMapping

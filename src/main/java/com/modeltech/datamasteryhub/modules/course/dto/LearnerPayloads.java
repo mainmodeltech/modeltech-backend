@@ -25,6 +25,13 @@ public final class LearnerPayloads {
         private String cohortLabel;
         private String trainerName;
         private List<LessonProgressItem> progress;
+        /**
+         * Programme verrouillé : la cohorte n'a pas encore commencé. Seule la structure est livrée (titres, types, durées, date des
+         * lives) : aucune vidéo, aucun lien, aucune description ; rien n'est consultable avant {@link #opensOn}.
+         */
+        private boolean locked;
+        /** Date d'ouverture de l'accès, renseignée quand {@link #locked} est vrai. */
+        private java.time.LocalDate opensOn;
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor

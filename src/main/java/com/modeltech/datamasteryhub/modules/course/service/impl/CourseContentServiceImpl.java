@@ -2,6 +2,7 @@ package com.modeltech.datamasteryhub.modules.course.service.impl;
 
 import com.modeltech.datamasteryhub.exception.ResourceNotFoundException;
 import com.modeltech.datamasteryhub.modules.course.dto.CourseContentPayload;
+import com.modeltech.datamasteryhub.modules.course.dto.LearnerPayloads;
 import com.modeltech.datamasteryhub.modules.course.entity.CourseConfig;
 import com.modeltech.datamasteryhub.modules.course.entity.CourseLesson;
 import com.modeltech.datamasteryhub.modules.course.entity.CourseModule;
@@ -64,6 +65,17 @@ public class CourseContentServiceImpl implements CourseContentService {
     public CourseContentPayload getAdminContent(UUID formationId, String actorEmail, Collection<String> actorRoles) {
         Bootcamp bootcamp = requireEditable(formationId, actorEmail, actorRoles);
         return assembler.assemble(bootcamp, false);
+    }
+
+    @Override
+    public LearnerPayloads.LearnerCourse getPreview(UUID formationId, String actorEmail, Collection<String> actorRoles) {
+        Bootcamp bootcamp = requireEditable(formationId, actorEmail, actorRoles);
+        return LearnerPayloads.LearnerCourse.builder()
+                .content(assembler.assemble(bootcamp, true, false))
+                .cohortLabel("Aperçu apprenant")
+                .progress(List.of())
+                .locked(false)
+                .build();
     }
 
     // =========================================================================

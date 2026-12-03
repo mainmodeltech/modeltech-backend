@@ -127,7 +127,7 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
                         .filter(c -> c.getIssuedAt().isAfter(LocalDateTime.now().minusDays(14))).findFirst()
                         .map(c -> LearnerPayloads.CertificateReady.builder().title(c.getFormationTitle()).build())
                         .orElse(null))
-                .lives(upcomingLives(lessons))
+                .lives(upcomingLives(lessons, openFormationIds(enrollments)))
                 .build();
     }
 
@@ -138,14 +138,18 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
     @Override
     public LearnerPayloads.LearnerCourse getCourse(String learnerEmail, UUID formationId) {
         Learner learner = access.requireLearner(learnerEmail);
-        Enrollment enrollment = access.requireAccess(learner, formationId);
+        Enrollment enrollment = access.requireEnrollment(learner, formationId);
+        // Cohorte qui n'a pas commencé : programme verrouillé (structure seule). Dès l'ouverture : toutes les règles habituelles
+        // (expiration comprise), exactement comme avant.
+        boolean locked = !access.isOpen(enrollment);
+        if (!locked) enrollment = access.requireAccess(learner, formationId);
         Bootcamp bootcamp = enrollment.getRegistration().getBootcamp();
 
-        CourseContentPayload content = assembler.assemble(bootcamp, true);
+        CourseContentPayload content = assembler.assemble(bootcamp, true, locked);
         Set<UUID> lessonIds = content.getModules().stream()
                 .flatMap(m -> m.getLessons().stream()).map(l -> UUID.fromString(l.getId()))
                 .collect(Collectors.toSet());
-        List<LearnerPayloads.LessonProgressItem> progress = progressRepository
+        List<LearnerPayloads.LessonProgressItem> progress = locked ? List.of() : progressRepository
                 .findAllByLearnerIdAndIsDeletedFalse(learner.getId()).stream()
                 .filter(p -> lessonIds.contains(p.getLesson().getId()))
                 .map(p -> LearnerPayloads.LessonProgressItem.builder()
@@ -162,6 +166,8 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
                 .trainerName(enrollment.getSession() != null && enrollment.getSession().getTrainer() != null
                         ? enrollment.getSession().getTrainer().getFullName() : null)
                 .progress(progress)
+                .locked(locked)
+                .opensOn(locked ? enrollment.getAccessStartsAt() : null)
                 .build();
     }
 
@@ -180,6 +186,8 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
         List<Enrollment> enrollments = distinctByFormation(enrollmentRepository.findAccessibleByLearner(learner.getId()));
         List<UUID> formationIds = enrollments.stream().map(e -> e.getRegistration().getBootcamp().getId()).toList();
         if (formationIds.isEmpty()) return List.of();
+        // Cohorte qui n'a pas commencé : les lives sont listés (date, titre) mais le lien de connexion n'est pas livré
+        Set<UUID> openFormations = openFormationIds(enrollments);
 
         LocalDateTime now = LocalDateTime.now(ZoneId.of(timezone));
         LocalDateTime lower = start.atStartOfDay();
@@ -196,7 +204,7 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
                         .startsAt(DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(l.getLiveAt()))
                         .timeLabel(String.format("%02dh%02d", l.getLiveAt().getHour(), l.getLiveAt().getMinute()))
                         .place("En ligne")
-                        .joinUrl(l.getLiveUrl())
+                        .joinUrl(openFormations.contains(l.getModule().getBootcamp().getId()) ? l.getLiveUrl() : null)
                         .past(l.getLiveAt().isBefore(now))
                         .build())
                 .toList();
@@ -387,7 +395,13 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
                 .build();
     }
 
-    private List<LearnerPayloads.LiveItem> upcomingLives(List<CourseLesson> lessons) {
+    /** Formations dont l'accès est ouvert (la date d'ouverture de l'inscription est atteinte). */
+    private Set<UUID> openFormationIds(List<Enrollment> enrollments) {
+        return enrollments.stream().filter(access::isOpen)
+                .map(e -> e.getRegistration().getBootcamp().getId()).collect(Collectors.toSet());
+    }
+
+    private List<LearnerPayloads.LiveItem> upcomingLives(List<CourseLesson> lessons, Set<UUID> openFormations) {
         LocalDateTime now = LocalDateTime.now(ZoneId.of(timezone));
         return lessons.stream()
                 .filter(l -> l.getType() == LessonType.LIVE && l.getLiveAt() != null)
@@ -400,7 +414,7 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
                         .title(l.getTitle())
                         .timeLabel(String.format("%02dh%02d", l.getLiveAt().getHour(), l.getLiveAt().getMinute()))
                         .place("En ligne")
-                        .joinUrl(l.getLiveUrl())
+                        .joinUrl(openFormations.contains(l.getModule().getBootcamp().getId()) ? l.getLiveUrl() : null)
                         .build())
                 .toList();
     }

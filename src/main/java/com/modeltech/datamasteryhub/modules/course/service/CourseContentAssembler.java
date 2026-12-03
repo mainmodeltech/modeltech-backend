@@ -73,6 +73,15 @@ public class CourseContentAssembler {
      *                    verrouillées sans leur lien (le serveur ne livre jamais ce que l'apprenant ne peut pas ouvrir)
      */
     public CourseContentPayload assemble(Bootcamp bootcamp, boolean learnerView) {
+        return assemble(bootcamp, learnerView, false);
+    }
+
+    /**
+     * @param locked programme verrouillé (cohorte dont l'accès n'est pas encore ouvert) : seule la <b>structure</b> est livrée (titres,
+     *               types, durées, date des lives, noms des ressources). Ni vidéo, ni lien de live, ni description, ni lien de ressource :
+     *               le serveur ne livre jamais ce que l'apprenant ne peut pas encore ouvrir. Sans effet hors vue apprenant.
+     */
+    public CourseContentPayload assemble(Bootcamp bootcamp, boolean learnerView, boolean locked) {
         CourseConfig config = configOf(bootcamp);
         List<CourseModule> modules = moduleRepository
                 .findAllByBootcampIdAndIsDeletedFalseOrderByPositionAsc(bootcamp.getId());
@@ -90,7 +99,7 @@ public class CourseContentAssembler {
             int lessonOrder = 0;
             for (CourseLesson l : lessonsByModule.getOrDefault(m.getId(), List.of())) {
                 if (learnerView && l.getStatus() == LessonStatus.DRAFT) continue;
-                lessonItems.add(toLessonItem(l, ++lessonOrder, resourcesByLesson.getOrDefault(l.getId(), List.of()), learnerView));
+                lessonItems.add(toLessonItem(l, ++lessonOrder, resourcesByLesson.getOrDefault(l.getId(), List.of()), learnerView, learnerView && locked));
             }
             moduleItems.add(CourseContentPayload.ModuleItem.builder()
                     .id(m.getId().toString())
@@ -120,10 +129,11 @@ public class CourseContentAssembler {
     }
 
     private CourseContentPayload.LessonItem toLessonItem(CourseLesson l, int order,
-                                                         List<LessonResource> resources, boolean learnerView) {
-        boolean published = l.getStatus() == LessonStatus.PUBLISHED;
+                                                         List<LessonResource> resources, boolean learnerView, boolean locked) {
+        // Programme verrouillé : tout est traité comme « pas encore publié », et la description (du contenu) n'est pas livrée
+        boolean published = l.getStatus() == LessonStatus.PUBLISHED && !locked;
         boolean hideMedia = learnerView && !published;
-        boolean keepLiveLink = !learnerView || l.getType() == LessonType.LIVE;
+        boolean keepLiveLink = !learnerView || (l.getType() == LessonType.LIVE && !locked);
         CourseContentPayload.Quiz quiz = l.getType() == LessonType.QUIZ && l.getQuizQuestionCount() != null
                 ? CourseContentPayload.Quiz.builder()
                         .questionCount(l.getQuizQuestionCount())
@@ -144,7 +154,7 @@ public class CourseContentAssembler {
                 .videoUrl(hideMedia ? null : l.getVideoUrl())
                 .videoProvider(video != null ? video.provider().name() : null)
                 .videoEmbedUrl(video != null ? video.embedUrl() : null)
-                .description(l.getDescription())
+                .description(locked ? null : l.getDescription())
                 .liveAt(l.getLiveAt() != null ? DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(l.getLiveAt()) : null)
                 .liveUrl(keepLiveLink ? l.getLiveUrl() : null)
                 .quiz(quiz)

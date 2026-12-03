@@ -51,16 +51,29 @@ public class LearnerAccess {
                 .orElseThrow(() -> forbidden("Espace réservé aux apprenants."));
     }
 
-    /** Accès de l'apprenant à la formation : inscription en cours, ouverte (date de début) et non expirée. */
-    public Enrollment requireAccess(Learner learner, UUID formationId) {
-        Enrollment enrollment = enrollmentRepository.findAccessibleByLearner(learner.getId()).stream()
+    /**
+     * L'inscription de l'apprenant à la formation, <b>sans</b> vérifier que l'accès est ouvert : sert uniquement à afficher le
+     * programme verrouillé d'une cohorte qui n'a pas encore commencé. Tout le reste passe par {@link #requireAccess}.
+     */
+    public Enrollment requireEnrollment(Learner learner, UUID formationId) {
+        return enrollmentRepository.findAccessibleByLearner(learner.getId()).stream()
                 .filter(e -> e.getRegistration().getBootcamp().getId().equals(formationId))
                 .findFirst()
                 .orElseThrow(() -> forbidden("Vous n'avez pas accès à cette formation."));
+    }
+
+    /** La date d'ouverture de l'accès est atteinte (ou n'existe pas). */
+    public boolean isOpen(Enrollment enrollment) {
+        return enrollment.getAccessStartsAt() == null || !today().isBefore(enrollment.getAccessStartsAt());
+    }
+
+    /** Accès de l'apprenant à la formation : inscription en cours, ouverte (date de début) et non expirée. */
+    public Enrollment requireAccess(Learner learner, UUID formationId) {
+        Enrollment enrollment = requireEnrollment(learner, formationId);
 
         CourseConfig config = assembler.configOf(enrollment.getRegistration().getBootcamp());
         LocalDate today = today();
-        if (enrollment.getAccessStartsAt() != null && today.isBefore(enrollment.getAccessStartsAt())) {
+        if (!isOpen(enrollment)) {
             throw forbidden("Votre accès s'ouvre le " + DAY.format(enrollment.getAccessStartsAt()) + ".");
         }
         if (CourseConfig.ACCESS_12_MONTHS.equals(config.getAccessDuration())) {
