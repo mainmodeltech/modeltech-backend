@@ -293,6 +293,51 @@ class CourseContentIT extends AbstractIntegrationTest {
                 .formatted(live);
     }
 
+    // ── Aperçu apprenant du personnel ────────────────────────────────
+
+    private String previewUrl() {
+        return url() + "/preview";
+    }
+
+    @Test
+    void staffPreview_showsTheOpenedProgramme_withoutAnyEnrollment_andWritesNothing() throws Exception {
+        save(programmeWithSecrets());   // aucune inscription, aucune cohorte
+        long progressBefore = jdbc.queryForObject("SELECT count(*) FROM lesson_progress", Long.class);
+
+        JsonNode course = json(mockMvc.perform(get(previewUrl()).with(staff("EDITOR")))
+                .andExpect(status().isOk()));
+
+        assertThat(course.get("locked").asBoolean()).isFalse();
+        assertThat(course.get("progress").size()).isZero();
+        JsonNode lessons = course.at("/content/modules/0/lessons");
+        assertThat(titles(lessons)).as("comme l'apprenant : sans le brouillon").containsExactly("1.1 Intro", "1.2 Bientôt", "1.3 Quiz", "1.5 Live");
+        assertThat(lessons.get(1).get("videoUrl").isNull()).as("leçon programmée : contenu retenu, comme pour l'apprenant").isTrue();
+        assertThat(lessons.get(0).get("videoUrl").asText()).as("contenu réellement livré").contains("video.example.com");
+        assertThat(lessons.get(0).get("description").asText()).isEqualTo("Texte du cours");
+        assertThat(lessons.get(0).at("/resources/0/url").asText()).contains("files.example.com");
+        assertThat(lessons.get(3).get("liveUrl").asText()).contains("meet.example.com");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM lesson_progress", Long.class)).isEqualTo(progressBefore);
+    }
+
+    @Test
+    void staffPreview_followsTheSameRightsAsEditing() throws Exception {
+        mockMvc.perform(get(previewUrl())).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(previewUrl()).with(staff("LEARNER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(previewUrl()).with(staff("TRAINER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/formations/" + UUID.randomUUID() + "/content/preview").with(staff("ADMIN")))
+                .andExpect(status().isNotFound());
+
+        Partner mine = partnerRepository.save(TestData.partner("acme", "Acme"));
+        Partner other = partnerRepository.save(TestData.partner("autre", "Autre"));
+        bootcamp.setDeliveredBy(DeliveredBy.PARTNER);
+        bootcamp.setPartner(mine);
+        bootcampRepository.save(bootcamp);
+        adminUserRepository.save(partnerAccount("acme@test.local", mine));
+        adminUserRepository.save(partnerAccount("autre@test.local", other));
+        mockMvc.perform(get(previewUrl()).with(user("acme@test.local", "PARTNER"))).andExpect(status().isOk());
+        mockMvc.perform(get(previewUrl()).with(user("autre@test.local", "PARTNER"))).andExpect(status().isForbidden());
+    }
+
     @Test
     void lockedProgramme_beforeTheStart_listsTheStructureOnly_andDeliversNoContentAtAll() throws Exception {
         enroll(FUTURE, LocalDate.now().plusDays(10), LocalDate.now().plusDays(70));

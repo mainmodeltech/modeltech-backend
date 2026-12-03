@@ -21,6 +21,12 @@ Seule la **lecture du cours** accepte une inscription pas encore ouverte (`Learn
 avant l'ouverture (`LearnerAccess.requireAccess`, inchangé) : progression, quiz et évaluations, notes, questions au formateur, communauté, ressources,
 certificats. Une cohorte déjà ouverte se comporte exactement comme avant (expiration à 12 mois comprise).
 
+## Aperçu apprenant (personnel)
+
+`GET /api/v1/admin/formations/{id}/content/preview` renvoie le programme **comme l'apprenant le voit une fois son accès ouvert** (brouillons absents,
+vidéos, liens et ressources livrés), sans inscription ni progression. Mêmes droits que l'édition du programme ; lecture seule. Le bouton
+« Aperçu apprenant » de l'éditeur ouvre `/admin/formations/{id}/apercu` ; progression, notes, questions et quiz y sont désactivés.
+
 ## Contrat
 
 `GET /api/v1/learner/formations/{id}/course` renvoie en plus `locked` (booléen) et `opensOn` (date d'ouverture, présente quand `locked` est vrai).
