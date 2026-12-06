@@ -105,6 +105,7 @@ public final class AdminAccessRules {
         // ── Sessions, certificats ────────────────────────────────────────────
         rule(POST, "/api/v1/admin/sessions/*/learners/*/certificate", CERTIFICATES_MANAGE);
         rule(GET, "/api/v1/admin/sessions/**", SESSIONS_VIEW);
+        rule(GET, "/api/v1/admin/tracking/**", SESSIONS_VIEW);                            // suivi de toutes les cohortes et rapport hebdomadaire (portée : voir TrackingOverviewService)
         rule(null, "/api/v1/admin/sessions/**", SESSIONS_TRACK);
         rule(GET, "/api/v1/admin/questions", SESSIONS_VIEW);                              // boîte de réception (portée : voir MessagingService.inbox)
         rule(POST, "/api/v1/admin/certificates/manual", CERTIFICATES_OVERRIDE);            // sans apprenant ni condition : même droit qu'une dérogation
