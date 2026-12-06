@@ -285,6 +285,31 @@ public class EmailNotifier {
         mailer.send(to, "Confirmez votre inscription à la newsletter", content, "NEWSLETTER_CONFIRMATION");
     }
 
+    /** Rapport hebdomadaire du suivi des apprenants, à l'administration : chiffres clés, cohortes, rapport complet en PDF. */
+    public int sendTrackingDigest(TrackingDigestNotice n) {
+        List<String> to = n.to() == null || n.to().isEmpty() ? (isDisabled() ? List.of() : List.of(internalEmail)) : n.to();
+        EmailContent.Builder builder = EmailContent.builder("Suivi des apprenants")
+                .preheader("Semaine " + n.periodLabel())
+                .paragraph("Voici le point de la semaine **" + n.periodLabel() + "** : où en sont les apprenants et qui relancer.")
+                .details(n.highlights().stream().map(l -> entry(l.label(), l.value())).toList());
+        if (!n.cohorts().isEmpty()) {
+            builder.paragraph("**Par cohorte**")
+                    .details(n.cohorts().stream().map(l -> entry(l.label(), l.value())).toList());
+        }
+        EmailContent content = builder
+                .button("Ouvrir le suivi", admin("/admin/suivi"))
+                .note("Le rapport complet est joint (PDF). Vous pouvez aussi l'exporter en CSV depuis l'écran du suivi.")
+                .noSignature()
+                .build();
+        List<TemplatedMailer.Attachment> attachments = n.pdf() == null ? List.of()
+                : List.of(new TemplatedMailer.Attachment(n.pdfName(), n.pdf(), "application/pdf"));
+        int sent = 0;
+        for (String recipient : to) {
+            if (mailer.send(recipient, "Suivi des apprenants — semaine " + n.periodLabel(), content, "INTERNAL_TRACKING_DIGEST", null, attachments)) sent++;
+        }
+        return sent;
+    }
+
     // =========================================================================
     //  OUTILS
     // =========================================================================
