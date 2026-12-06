@@ -538,6 +538,120 @@ class EvaluationFlowIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk()));
     }
 
+    @Test
+    void tracking_exposesActivity_segments_andPerLessonStats() throws Exception {
+        enroll("moussa@example.com");
+        String awaId = learnerId("awa@example.com");
+        String moussaId = learnerId("moussa@example.com");
+        String base = "/api/v1/admin/sessions/" + session.getId();
+
+        complete(videoId).andExpect(status().isNoContent());
+        JsonNode t = json(mockMvc.perform(get(base + "/tracking").with(staff("ADMIN"))).andExpect(status().isOk()));
+
+        JsonNode awaRow = learnerOf(t, awaId);
+        assertThat(awaRow.get("lessonsCompleted").asInt()).isEqualTo(1);
+        assertThat(awaRow.get("lessonsTotal").asInt()).isEqualTo(4);
+        assertThat(awaRow.get("progressPercent").asInt()).isEqualTo(25);
+        assertThat(awaRow.get("startedAt").isNull()).isFalse();
+        assertThat(awaRow.get("lastActivityAt").isNull()).isFalse();
+        assertThat(awaRow.get("activeDays").asInt()).as("une leçon travaillée = un jour d'activité").isEqualTo(1);
+        assertThat(awaRow.get("segment").asText()).isEqualTo("ACTIVE");
+
+        JsonNode moussaRow = learnerOf(t, moussaId);
+        assertThat(moussaRow.get("segment").asText()).isEqualTo("NOT_STARTED");
+        assertThat(moussaRow.get("startedAt").isNull()).isTrue();
+        assertThat(moussaRow.get("lastActivityAt").isNull()).isTrue();
+        assertThat(moussaRow.get("activeDays").asInt()).isZero();
+        assertThat(moussaRow.get("quizAverage").isNull()).isTrue();
+
+        assertThat(t.get("activeHours").asInt()).isEqualTo(48);
+        assertThat(t.get("slowingDays").asInt()).isEqualTo(7);
+        assertThat(t.get("lessonStats").size()).isEqualTo(4);
+        assertThat(t.at("/lessonStats/0/title").asText()).isEqualTo("1.1 Intro");
+        assertThat(t.at("/lessonStats/0/moduleTitle").asText()).isEqualTo("Module 1");
+        assertThat(t.at("/lessonStats/0/type").asText()).isEqualTo("VIDEO");
+        assertThat(t.at("/lessonStats/0/learnersStarted").asInt()).isEqualTo(1);
+        assertThat(t.at("/lessonStats/0/learnersCompleted").asInt()).isEqualTo(1);
+        assertThat(t.at("/lessonStats/1/learnersStarted").asInt()).isZero();
+        assertThat(t.get("quizStats").size()).isEqualTo(1);
+        assertThat(t.at("/quizStats/0/passThreshold").asInt()).isEqualTo(50);
+        assertThat(t.at("/quizStats/0/learnersAttempted").asInt()).isZero();
+        assertThat(t.at("/quizStats/0/averageBestScore").isNull()).isTrue();
+    }
+
+    @Test
+    void tracking_quizStatsAndAverageFollowTheAttempts() throws Exception {
+        JsonNode bank = saveBank(threeQuestions());
+        submit(json(mockMvc.perform(post(startUrl()).with(awa)).andExpect(status().isOk())), bank, false);   // 0 %
+        submit(json(mockMvc.perform(post(startUrl()).with(awa)).andExpect(status().isOk())), bank, true);    // 100 %
+
+        JsonNode t = json(mockMvc.perform(get("/api/v1/admin/sessions/" + session.getId() + "/tracking").with(staff("ADMIN")))
+                .andExpect(status().isOk()));
+        assertThat(t.at("/quizStats/0/learnersAttempted").asInt()).isEqualTo(1);
+        assertThat(t.at("/quizStats/0/learnersPassed").asInt()).isEqualTo(1);
+        assertThat(t.at("/quizStats/0/totalAttempts").asInt()).isEqualTo(2);
+        assertThat(t.at("/quizStats/0/averageBestScore").asInt()).as("meilleure note, pas moyenne des tentatives").isEqualTo(100);
+        assertThat(t.at("/learners/0/quizAverage").asInt()).isEqualTo(100);
+        assertThat(t.at("/learners/0/segment").asText()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void learnerProgress_detailsEachLessonQuizAttemptAndLive() throws Exception {
+        JsonNode bank = saveBank(threeQuestions());
+        submit(json(mockMvc.perform(post(startUrl()).with(awa)).andExpect(status().isOk())), bank, false);
+        complete(videoId).andExpect(status().isNoContent());
+        String awaId = learnerId("awa@example.com");
+        String url = "/api/v1/admin/sessions/" + session.getId() + "/learners/" + awaId + "/progress";
+
+        JsonNode d = json(mockMvc.perform(get(url).with(staff("TRAINER"))).andExpect(status().isOk()));
+        assertThat(d.get("name").asText()).isEqualTo("Awa Diop");
+        assertThat(d.get("segment").asText()).isEqualTo("ACTIVE");
+        assertThat(d.get("progressPercent").asInt()).isEqualTo(25);
+        assertThat(d.get("passwordSet").asBoolean()).isFalse();
+        assertThat(d.get("project").asText()).isEqualTo("NOT_STARTED");
+        assertThat(d.get("certificate").asText()).isEqualTo("PENDING");
+        assertThat(d.get("conditions").size()).isGreaterThanOrEqualTo(3);
+        assertThat(d.get("recentActiveDays").size()).isEqualTo(1);
+
+        assertThat(d.get("modules").size()).isEqualTo(2);
+        assertThat(d.at("/modules/0/title").asText()).isEqualTo("Module 1");
+        assertThat(d.at("/modules/0/lessonsTotal").asInt()).isEqualTo(3);
+        assertThat(d.at("/modules/0/lessonsCompleted").asInt()).isEqualTo(1);
+        assertThat(d.at("/modules/0/lessons/0/state").asText()).isEqualTo("DONE");
+        assertThat(d.at("/modules/0/lessons/0/completedAt").isNull()).as("date de fin posée").isFalse();
+        assertThat(d.at("/modules/0/lessons/1/type").asText()).isEqualTo("QUIZ");
+        assertThat(d.at("/modules/0/lessons/1/state").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(d.at("/modules/0/lessons/1/quiz/passThreshold").asInt()).isEqualTo(50);
+        assertThat(d.at("/modules/0/lessons/1/quiz/maxAttempts").asInt()).isEqualTo(2);
+        assertThat(d.at("/modules/0/lessons/1/quiz/bestScore").asInt()).isZero();
+        assertThat(d.at("/modules/0/lessons/1/quiz/attempts").size()).isEqualTo(1);
+        assertThat(d.at("/modules/0/lessons/1/quiz/attempts/0/passed").asBoolean()).isFalse();
+        assertThat(d.at("/modules/0/lessons/2/state").asText()).isEqualTo("NOT_SEEN");
+        assertThat(d.at("/modules/0/lessons/2/present").isNull()).as("appel pas encore fait").isTrue();
+        assertThat(d.at("/modules/1/lessons/0/state").asText()).isEqualTo("NOT_SEEN");
+
+        // appel fait : présente
+        mockMvc.perform(put("/api/v1/admin/sessions/" + session.getId() + "/lives/" + liveId + "/attendance").with(staff("TRAINER"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"presentLearnerIds\":[\"" + awaId + "\"]}")).andExpect(status().isOk());
+        d = json(mockMvc.perform(get(url).with(staff("TRAINER"))).andExpect(status().isOk()));
+        assertThat(d.at("/modules/0/lessons/2/present").asBoolean()).isTrue();
+        assertThat(d.get("livesPresent").asInt()).isEqualTo(1);
+        assertThat(d.get("livesTotal").asInt()).isEqualTo(1);
+
+        // refus : inconnu dans la session, mauvais rôle, apprenant
+        mockMvc.perform(get("/api/v1/admin/sessions/" + session.getId() + "/learners/" + UUID.randomUUID() + "/progress")
+                .with(staff("ADMIN"))).andExpect(status().isNotFound());
+        mockMvc.perform(get(url).with(staff("EDITOR"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(url).with(awa)).andExpect(status().isForbidden());
+    }
+
+    private JsonNode learnerOf(JsonNode tracking, String learnerId) {
+        for (JsonNode l : tracking.get("learners")) {
+            if (l.get("learnerId").asText().equals(learnerId)) return l;
+        }
+        throw new AssertionError("Apprenant absent du suivi : " + learnerId);
+    }
+
     private void enroll(String email) {
         Learner learner = learnerRepository.save(learner(email));
         Registration reg = registrationRepository.save(TestData.registration(email, bootcamp, session, null));

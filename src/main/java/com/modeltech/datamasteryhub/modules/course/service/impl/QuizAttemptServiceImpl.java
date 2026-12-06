@@ -44,6 +44,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     private final com.modeltech.datamasteryhub.modules.course.repository.QuizAttemptGrantRepository grantRepository;
     private final LessonProgressRepository progressRepository;
     private final LearnerAccess access;
+    private final com.modeltech.datamasteryhub.modules.auth.service.LearnerActivityService learnerActivity;
     private final com.modeltech.datamasteryhub.modules.course.service.CertificateService certificateService;
 
     // =========================================================================
@@ -222,8 +223,9 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
                     created.setLesson(lesson);
                     return created;
                 });
-        progress.setCompleted(true);
+        progress.applyCompleted(true, java.time.LocalDateTime.now(access.zone()));
         progressRepository.save(progress);
+        learnerActivity.touch(learner.getId());
     }
 
     private ResponseStatusException conflict(String message) {

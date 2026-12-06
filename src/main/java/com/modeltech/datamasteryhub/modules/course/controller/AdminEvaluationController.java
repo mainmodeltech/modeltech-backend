@@ -3,6 +3,7 @@ package com.modeltech.datamasteryhub.modules.course.controller;
 import com.modeltech.datamasteryhub.modules.course.dto.EvaluationPayloads;
 import com.modeltech.datamasteryhub.modules.course.service.EvaluationService;
 import com.modeltech.datamasteryhub.modules.course.service.FinalProjectService;
+import com.modeltech.datamasteryhub.modules.course.service.LearnerTrackingDetailService;
 import com.modeltech.datamasteryhub.modules.course.service.QuizAuthoringService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -31,12 +32,20 @@ public class AdminEvaluationController {
     private final EvaluationService evaluationService;
     private final QuizAuthoringService quizAuthoringService;
     private final FinalProjectService finalProjectService;
+    private final LearnerTrackingDetailService trackingDetailService;
 
     // ── Suivi de session ─────────────────────────────────────────────
 
     @GetMapping("/sessions/{sessionId}/tracking")
     public EvaluationPayloads.SessionTracking tracking(@PathVariable UUID sessionId, Authentication authentication) {
         return evaluationService.getSessionTracking(sessionId, authentication.getName(), roles(authentication));
+    }
+
+    /** Parcours détaillé d'un apprenant : leçon par leçon, quiz, lives, projet, conditions du certificat, activité récente. */
+    @GetMapping("/sessions/{sessionId}/learners/{learnerId}/progress")
+    public EvaluationPayloads.LearnerProgressDetail learnerProgress(@PathVariable UUID sessionId, @PathVariable UUID learnerId,
+                                                                    Authentication authentication) {
+        return trackingDetailService.detail(sessionId, learnerId, authentication.getName(), roles(authentication));
     }
 
     @PutMapping("/sessions/{sessionId}/lives/{liveId}/attendance")

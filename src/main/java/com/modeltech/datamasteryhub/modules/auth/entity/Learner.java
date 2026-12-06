@@ -53,6 +53,13 @@ public class Learner extends BaseEntity {
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
+    /**
+     * Dernier signe de vie : connexion, session rafraîchie, leçon ou quiz. Contrairement à {@code lastLoginAt}, il
+     * avance pour un apprenant qui reste connecté. Écrit par {@code LearnerActivityService}, jamais à la main.
+     */
+    @Column(name = "last_seen_at")
+    private LocalDateTime lastSeenAt;
+
     /** Incrementee a chaque evenement de securite (mot de passe, desactivation) : invalide les jetons deja emis. */
     @Column(name = "security_version", nullable = false)
     private int securityVersion = 0;

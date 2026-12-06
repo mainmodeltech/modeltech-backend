@@ -51,6 +51,7 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
     private final LessonProgressRepository progressRepository;
     private final CourseContentAssembler assembler;
     private final LearnerAccess access;
+    private final com.modeltech.datamasteryhub.modules.auth.service.LearnerActivityService learnerActivity;
     private final com.modeltech.datamasteryhub.modules.course.service.CertificateService certificateService;
     private final com.modeltech.datamasteryhub.modules.course.repository.CertificateRepository certificateRepository;
     private final com.modeltech.datamasteryhub.modules.course.repository.QuizAttemptRepository quizAttemptRepository;
@@ -275,9 +276,10 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
             throw access.forbidden("Terminez d'abord les leçons du module précédent.");
         }
 
-        progress.setCompleted(completed);
+        progress.applyCompleted(completed, LocalDateTime.now(access.zone()));
         progress.setPositionSeconds(request.getPositionSeconds());
         progressRepository.save(progress);
+        learnerActivity.touch(learner.getId());
         if (completed) {
             certificateService.issueIfEligible(learner.getId(), bootcamp.getId());
         }

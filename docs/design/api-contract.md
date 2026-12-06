@@ -289,10 +289,15 @@ Contrats **exactement ceux de `src/types/evaluation.type.ts`** (JSON brut). Les 
 
 | Méthode | Chemin | Effet |
 |---|---|---|
-| GET | `/admin/sessions/{id}/tracking` | `SessionTracking` |
+| GET | `/admin/sessions/{id}/tracking` | `SessionTracking` (JSON brut). Par apprenant, en plus de la progression : `lastActivityAt`, `startedAt`, `lessonsCompleted/lessonsTotal`, `activeDays`, `segment`, `livesPresent/livesTotal` (lives dont l'appel est fait), `quizAverage` (moyenne des meilleures notes, null sans note). Pour la cohorte : `lessonStats[]` (par leçon : ouverte / terminée par combien), `quizStats[]` (tentés, réussis, note moyenne, tentatives), `activeHours` et `slowingDays` (seuils des segments, réglables par `app.tracking.active-hours` = 48 et `app.tracking.slowing-days` = 7). |
+| GET | `/admin/sessions/{id}/learners/{learnerId}/progress` | `LearnerProgressDetail` (JSON brut) : dernier passage, segment, jours d'activité des 28 derniers jours, modules → leçons (`NOT_SEEN/IN_PROGRESS/DONE`, position de lecture, dates, présence au live, tentatives de quiz avec notes), projet, conditions du certificat. 404 si l'apprenant n'est pas inscrit à la session. Aucun e-mail ni téléphone. |
 | PUT | `/admin/sessions/{id}/lives/{liveId}/attendance` | `{presentLearnerIds[]}` → `SessionLive` ; les inscrits non listés sont absents ; 400 si un id n'est pas inscrit à la session ; 404 si ce n'est pas un live de la formation |
 | GET | `/admin/sessions/{id}/learners/{learnerId}/project/files` | fichiers rendus avec lien de téléchargement signé (15 min) |
 | POST | `/admin/sessions/{id}/learners/{learnerId}/project/review` | `{status: VALIDATED|CHANGES_REQUESTED, message}` (message obligatoire pour demander des corrections) → `ProjectOverview` |
+
+**Segments du suivi** (décidés par `TrackingInsights`, jamais par l'écran) : `COMPLETED` (toutes les leçons terminées) → `WAITING` (accès pas encore ouvert) → `NOT_STARTED` (accès ouvert, aucune leçon touchée) → selon le silence depuis `lastActivityAt` : `ACTIVE` (≤ `activeHours`), `SLOWING` (≤ `slowingDays`), `DROPPED` (au-delà, ou démarré sans signe de vie connu). « Démarré » = au moins une ligne de progression de leçon.
+
+**Instrumentation de l'activité** (V52, à déployer avant d'espérer des statistiques : l'historique ne se reconstitue pas) : `learners.last_seen_at` (dernier signe de vie), `lesson_progress.completed_at` (date de fin de leçon), table `learner_activity_days(learner_id, day, first_at, last_at)` (un jour par apprenant et par jour, fuseau `app.timezone`). Écrits par `LearnerActivityService.touch` à la connexion, au rafraîchissement du jeton d'accès (toutes les ~5 min tant que l'onglet est ouvert : sert de battement de cœur), à l'enregistrement d'une progression de leçon et à la fin d'un quiz. L'écriture est limitée à une par 2 minutes et par apprenant. V52 reconstitue ce qu'elle peut depuis l'existant (dernière connexion, dernière progression).
 
 **Règles côté serveur** : voir CLAUDE.md « Évaluations ». Points à connaître côté front : le statut de suivi `ISSUED` n'est jamais renvoyé ; `timeLimitMinutes` et `dueLabel` sont toujours null ; `todos`, `averageQuizScore`, `certificates` du tableau de bord (lot f) restent à brancher sur ces données ; la **correction d'un quiz n'est pas affichable après un échec avec tentatives restantes** (le front doit gérer `review: null`).
 

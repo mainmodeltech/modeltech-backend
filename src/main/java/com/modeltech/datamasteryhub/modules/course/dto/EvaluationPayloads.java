@@ -160,6 +160,47 @@ public final class EvaluationPayloads {
         private ProjectStatus project;
         /** READY, PENDING ou AT_RISK. */
         private String certificate;
+        /** Dernier signe de vie (connexion, session, leçon, quiz) ; null si jamais vu. */
+        private LocalDateTime lastActivityAt;
+        /** Première leçon touchée ; null tant que rien n'est commencé. */
+        private LocalDateTime startedAt;
+        private int lessonsCompleted;
+        private int lessonsTotal;
+        /** Nombre de jours où l'apprenant a été actif. */
+        private int activeDays;
+        /** WAITING, NOT_STARTED, ACTIVE, SLOWING, DROPPED ou COMPLETED. */
+        private String segment;
+        private int livesPresent;
+        /** Lives dont l'appel a été fait. */
+        private int livesTotal;
+        /** Moyenne des meilleures notes aux quiz ; null sans note. */
+        private Integer quizAverage;
+    }
+
+    /** Où en est la cohorte sur une leçon : combien l'ont ouverte, combien l'ont terminée. */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class LessonStat {
+        private String lessonId;
+        private String moduleId;
+        private String moduleTitle;
+        private String title;
+        /** VIDEO, RESOURCE, LIVE ou QUIZ. */
+        private String type;
+        private int learnersStarted;
+        private int learnersCompleted;
+    }
+
+    /** Résultats de la cohorte à un quiz (tentatives rendues seulement). */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class QuizStat {
+        private String lessonId;
+        private String title;
+        private int passThreshold;
+        private int learnersAttempted;
+        private int learnersPassed;
+        /** Moyenne des meilleures notes ; null sans tentative. */
+        private Integer averageBestScore;
+        private int totalAttempts;
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
@@ -188,6 +229,89 @@ public final class EvaluationPayloads {
         private int capacity;
         private List<TrackedLearner> learners;
         private List<SessionLive> lives;
+        private List<LessonStat> lessonStats;
+        private List<QuizStat> quizStats;
+        /** Seuils des segments, pour que l'écran les explique : « actif » sous X heures, « décroché » au-delà de Y jours. */
+        private int activeHours;
+        private int slowingDays;
+    }
+
+    // ── Admin : détail du parcours d'un apprenant ────────────────────
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class AttemptItem {
+        private int number;
+        private Integer score;
+        private Boolean passed;
+        private LocalDateTime startedAt;
+        private LocalDateTime submittedAt;
+        /** Durée de la tentative en minutes ; null si non rendue. */
+        private Integer durationMinutes;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class QuizProgress {
+        private int passThreshold;
+        /** Tentatives autorisées avant les tentatives accordées par l'équipe ; null = illimité. */
+        private Integer maxAttempts;
+        private Integer bestScore;
+        private List<AttemptItem> attempts;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class LessonProgressItem {
+        private String id;
+        private String title;
+        private String type;
+        /** NOT_SEEN, IN_PROGRESS ou DONE. */
+        private String state;
+        private int positionSeconds;
+        private Integer durationSeconds;
+        private LocalDateTime startedAt;
+        private LocalDateTime completedAt;
+        private LocalDateTime liveAt;
+        /** Live : présent ou absent ; null si l'appel n'a pas été fait (ou leçon qui n'est pas un live). */
+        private Boolean present;
+        /** Quiz seulement. */
+        private QuizProgress quiz;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class ModuleProgress {
+        private String id;
+        private String title;
+        private int lessonsCompleted;
+        private int lessonsTotal;
+        private List<LessonProgressItem> lessons;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class LearnerProgressDetail {
+        private String learnerId;
+        private String name;
+        private String subtitle;
+        private boolean accountActive;
+        /** Faux tant que l'apprenant n'a jamais défini son mot de passe (invitation non utilisée). */
+        private boolean passwordSet;
+        private LocalDateTime lastLoginAt;
+        private LocalDateTime lastActivityAt;
+        private LocalDateTime startedAt;
+        private LocalDate accessStartsAt;
+        private String segment;
+        private int progressPercent;
+        private int lessonsCompleted;
+        private int lessonsTotal;
+        private int activeDays;
+        /** Jours d'activité des 28 derniers jours (le plus ancien d'abord). */
+        private List<LocalDate> recentActiveDays;
+        private int livesPresent;
+        private int livesTotal;
+        private Integer quizAverage;
+        private ProjectStatus project;
+        /** ISSUED, TO_VALIDATE, READY, AT_RISK ou PENDING. */
+        private String certificate;
+        private List<CertificateCondition> conditions;
+        private List<ModuleProgress> modules;
     }
 
     @Data @NoArgsConstructor @AllArgsConstructor @Builder

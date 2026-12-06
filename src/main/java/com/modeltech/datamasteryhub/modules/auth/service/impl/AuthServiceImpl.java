@@ -83,6 +83,7 @@ public class AuthServiceImpl implements AuthService {
     private final LoginThrottle                throttle;
     private final PasswordPolicy               passwordPolicy;
     private final PermissionService            permissionService;
+    private final com.modeltech.datamasteryhub.modules.auth.service.LearnerActivityService learnerActivity;
 
     @Value("${app.password-reset.expiration-minutes:15}")
     private int resetTokenExpirationMinutes;
@@ -200,6 +201,7 @@ public class AuthServiceImpl implements AuthService {
                     learner.setFailedLoginAttempts(0);
                     learner.setLockedUntil(null);
                     learnerRepository.save(learner);
+                    learnerActivity.touch(learner.getId());
                     return toProfile(learner);
                 }))
                 .orElseThrow(() -> new ResourceNotFoundException("Compte", "email", email));
@@ -220,6 +222,8 @@ public class AuthServiceImpl implements AuthService {
                 ? adminUserRepository.findByIdAndIsDeletedFalse(session.getSubjectId()).map(AdminUser::getEmail).orElse(null)
                 : learnerRepository.findByIdAndIsDeletedFalse(session.getSubjectId()).map(Learner::getEmail).orElse(null);
         if (email == null) return Optional.empty();
+        // Une session rafraîchie = un apprenant présent (le jeton d'accès est court : signal fiable toutes les quelques minutes)
+        if (!AuthSession.ADMIN.equals(session.getSubjectType())) learnerActivity.touch(session.getSubjectId());
 
         AppUserDetails user = (AppUserDetails) userDetailsService.loadUserByUsername(email);
         // Une session « second facteur validé » ne survit pas à la disparition du second facteur du compte
