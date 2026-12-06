@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 /** Avancement d'un apprenant dans une leçon. */
@@ -32,4 +33,15 @@ public class LessonProgress extends BaseEntity {
 
     @Column(name = "position_seconds", nullable = false)
     private int positionSeconds;
+
+    /** Date de fin de la leçon : posée au premier passage à « terminée », effacée si la leçon est rouverte. */
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    /** Marque la leçon terminée (ou non) en conservant la date de fin d'origine. */
+    public void applyCompleted(boolean done, LocalDateTime now) {
+        this.completed = done;
+        if (!done) this.completedAt = null;
+        else if (this.completedAt == null) this.completedAt = now;
+    }
 }

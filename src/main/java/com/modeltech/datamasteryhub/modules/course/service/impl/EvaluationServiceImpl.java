@@ -4,6 +4,7 @@ import com.modeltech.datamasteryhub.modules.audit.service.AuditAction;
 import com.modeltech.datamasteryhub.modules.audit.service.AuditService;
 import com.modeltech.datamasteryhub.exception.ResourceNotFoundException;
 import com.modeltech.datamasteryhub.modules.auth.entity.Learner;
+import com.modeltech.datamasteryhub.modules.auth.repository.LearnerActivityRepository;
 import com.modeltech.datamasteryhub.modules.course.dto.EvaluationPayloads;
 import com.modeltech.datamasteryhub.modules.course.entity.*;
 import com.modeltech.datamasteryhub.modules.course.enums.LessonStatus;
@@ -13,6 +14,7 @@ import com.modeltech.datamasteryhub.modules.course.repository.*;
 import com.modeltech.datamasteryhub.modules.course.service.CertificateConditions;
 import com.modeltech.datamasteryhub.modules.course.service.CourseContentAssembler;
 import com.modeltech.datamasteryhub.modules.course.service.EvaluationService;
+import com.modeltech.datamasteryhub.modules.course.service.TrackingInsights;
 import com.modeltech.datamasteryhub.modules.course.service.LearnerAccess;
 import com.modeltech.datamasteryhub.modules.course.service.FinalProjectService;
 import com.modeltech.datamasteryhub.modules.training.entity.Bootcamp;
@@ -61,6 +63,14 @@ public class EvaluationServiceImpl implements EvaluationService {
     private final com.modeltech.datamasteryhub.modules.course.service.CertificateService certificateService;
     private final com.modeltech.datamasteryhub.modules.course.repository.CertificateRepository certificateRepository;
     private final AuditService audit;
+    private final com.modeltech.datamasteryhub.modules.auth.repository.LearnerActivityRepository activityRepository;
+
+    /** « Actif » : activité depuis moins de X heures. Au-delà, « ralenti » jusqu'à Y jours, puis « décroché ». */
+    @Value("${app.tracking.active-hours:48}")
+    private int activeHours;
+
+    @Value("${app.tracking.slowing-days:7}")
+    private int slowingDays;
 
     @Value("${app.brand.name:Model Technologie}")
     private String brandName;
@@ -227,19 +237,33 @@ public class EvaluationServiceImpl implements EvaluationService {
         Set<UUID> lessonIds = lessons.stream().map(CourseLesson::getId).collect(Collectors.toSet());
         boolean hasProject = projectRepository.findByBootcampId(bootcamp.getId()).filter(p -> !p.isDeleted()).isPresent();
 
+        // Toutes les lignes de progression (même non terminées : une ligne = une leçon ouverte) et les tentatives rendues
+        List<LessonProgress> progressRows = learnerIds.isEmpty() ? List.of()
+                : progressRepository.findAllByLearnerIdInAndIsDeletedFalse(learnerIds).stream()
+                        .filter(p -> lessonIds.contains(p.getLesson().getId())).toList();
+        List<QuizAttempt> attemptRows = learnerIds.isEmpty() ? List.of()
+                : attemptRepository.findAllByLearnerIdInAndSubmittedAtNotNull(learnerIds).stream()
+                        .filter(a -> lessonIds.contains(a.getLesson().getId())).toList();
+
+        Map<UUID, List<LessonProgress>> progressBy = progressRows.stream()
+                .collect(Collectors.groupingBy(p -> p.getLearner().getId()));
+        Map<UUID, List<QuizAttempt>> attemptsBy = attemptRows.stream()
+                .collect(Collectors.groupingBy(a -> a.getLearner().getId()));
         Map<UUID, Set<UUID>> completedBy = new HashMap<>();
         Map<UUID, Set<UUID>> passedQuizBy = new HashMap<>();
+        progressRows.stream().filter(LessonProgress::isCompleted)
+                .forEach(p -> completedBy.computeIfAbsent(p.getLearner().getId(), k -> new HashSet<>()).add(p.getLesson().getId()));
+        attemptRows.stream().filter(a -> Boolean.TRUE.equals(a.getPassed()))
+                .forEach(a -> passedQuizBy.computeIfAbsent(a.getLearner().getId(), k -> new HashSet<>()).add(a.getLesson().getId()));
         Map<UUID, ProjectStatus> projectBy = new HashMap<>();
         if (!learnerIds.isEmpty()) {
-            progressRepository.findAllByLearnerIdInAndIsDeletedFalse(learnerIds).stream()
-                    .filter(p -> p.isCompleted() && lessonIds.contains(p.getLesson().getId()))
-                    .forEach(p -> completedBy.computeIfAbsent(p.getLearner().getId(), k -> new HashSet<>()).add(p.getLesson().getId()));
-            attemptRepository.findAllByLearnerIdInAndSubmittedAtNotNull(learnerIds).stream()
-                    .filter(a -> Boolean.TRUE.equals(a.getPassed()) && lessonIds.contains(a.getLesson().getId()))
-                    .forEach(a -> passedQuizBy.computeIfAbsent(a.getLearner().getId(), k -> new HashSet<>()).add(a.getLesson().getId()));
             submissionRepository.findAllByBootcampIdAndLearnerIdIn(bootcamp.getId(), learnerIds)
                     .forEach(s -> projectBy.put(s.getLearner().getId(), s.getStatus()));
         }
+        Map<String, Long> activeDaysBy = learnerIds.isEmpty() ? Map.of()
+                : activityRepository.countDaysByLearner(learnerIds).stream()
+                        .collect(Collectors.toMap(LearnerActivityRepository.DayCount::getLearnerId, LearnerActivityRepository.DayCount::getDays));
+
         Live live = livesOf(session, lessons, new HashSet<>(learnerIds));
         Set<UUID> certified = learnerIds.isEmpty() ? Set.of()
                 : certificateRepository.findAllByBootcampIdAndLearnerIdInAndStatusAndIsDeletedFalse(
@@ -252,10 +276,14 @@ public class EvaluationServiceImpl implements EvaluationService {
                 .stream().map(c -> c.getLearner().getId()).collect(Collectors.toSet());
 
         LocalDate today = access.today();
+        LocalDateTime now = LocalDateTime.now(access.zone());
+        TrackingInsights.Thresholds thresholds = TrackingInsights.Thresholds.of(activeHours, slowingDays);
         boolean endingSoon = session.getEndDate() != null && !today.isBefore(session.getEndDate().minusDays(AT_RISK_DAYS));
+        int quizTotal = (int) lessons.stream().filter(l -> l.getType() == LessonType.QUIZ).count();
         List<EvaluationPayloads.TrackedLearner> learners = new ArrayList<>();
         for (Enrollment e : enrollments) {
-            UUID id = e.getLearner().getId();
+            Learner learner = e.getLearner();
+            UUID id = learner.getId();
             Set<UUID> completed = completedBy.getOrDefault(id, Set.of());
             Set<UUID> passed = passedQuizBy.getOrDefault(id, Set.of());
             ProjectStatus project = projectBy.getOrDefault(id, ProjectStatus.NOT_STARTED);
@@ -263,22 +291,38 @@ public class EvaluationServiceImpl implements EvaluationService {
                     hasProject && config.isFinalProjectValidated() ? project : null);
             boolean ready = CertificateConditions.allMet(CertificateConditions.evaluate(config, facts));
 
-            int quizTotal = (int) lessons.stream().filter(l -> l.getType() == LessonType.QUIZ).count();
+            List<LessonProgress> rows = progressBy.getOrDefault(id, List.of());
+            int lessonsDone = (int) lessons.stream().filter(l -> completed.contains(l.getId())).count();
+            LocalDateTime startedAt = rows.stream().map(p -> p.getCreatedAt()).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+            LocalDateTime lastActivity = TrackingInsights.latest(learner.getLastSeenAt(), learner.getLastLoginAt(),
+                    rows.stream().map(p -> TrackingInsights.latest(p.getUpdatedAt(), p.getCreatedAt())).max(Comparator.nullsFirst(Comparator.naturalOrder())).orElse(null));
+            boolean accessOpen = e.getAccessStartsAt() == null || !today.isBefore(e.getAccessStartsAt());
+            boolean finished = !lessons.isEmpty() && lessonsDone == lessons.size();
+            Map<UUID, Integer> bestByQuiz = new HashMap<>();
+            attemptsBy.getOrDefault(id, List.of()).stream().filter(a -> a.getScore() != null)
+                    .forEach(a -> bestByQuiz.merge(a.getLesson().getId(), a.getScore(), Math::max));
+
             learners.add(EvaluationPayloads.TrackedLearner.builder()
                     .learnerId(id.toString())
-                    .name(e.getLearner().getFullName())
+                    .name(learner.getFullName())
                     .subtitle(subtitle(e.getRegistration()))
-                    .progressPercent(lessons.isEmpty() ? 0
-                            : (int) Math.round(lessons.stream().filter(l -> completed.contains(l.getId())).count()
-                                    * 100.0 / lessons.size()))
+                    .progressPercent(lessons.isEmpty() ? 0 : TrackingInsights.percent(lessonsDone, lessons.size()))
                     .quizPassed((int) lessons.stream().filter(l -> l.getType() == LessonType.QUIZ && passed.contains(l.getId())).count())
                     .quizTotal(quizTotal)
                     .project(project)
-                    .certificate(certified.contains(id) ? "ISSUED" : waiting.contains(id) ? "TO_VALIDATE" : ready ? "READY" : endingSoon ? "AT_RISK" : "PENDING")
+                    .certificate(TrackingInsights.certificateState(certified.contains(id), waiting.contains(id), ready, endingSoon))
+                    .lastActivityAt(lastActivity)
+                    .startedAt(startedAt)
+                    .lessonsCompleted(lessonsDone)
+                    .lessonsTotal(lessons.size())
+                    .activeDays(activeDaysBy.getOrDefault(id.toString(), 0L).intValue())
+                    .segment(TrackingInsights.segment(accessOpen, !rows.isEmpty(), finished, lastActivity, now, thresholds).name())
+                    .livesPresent(live.presentCount(id))
+                    .livesTotal(live.total())
+                    .quizAverage(TrackingInsights.average(bestByQuiz))
                     .build());
         }
 
-        LocalDateTime now = LocalDateTime.now(access.zone());
         List<EvaluationPayloads.SessionLive> lives = lessons.stream()
                 .filter(l -> l.getType() == LessonType.LIVE)
                 .map(l -> {
@@ -308,7 +352,52 @@ public class EvaluationServiceImpl implements EvaluationService {
                 .capacity(session.getMaxParticipants() != null ? session.getMaxParticipants() : 0)
                 .learners(learners)
                 .lives(lives)
+                .lessonStats(lessonStats(lessons, progressRows))
+                .quizStats(quizStats(lessons, attemptRows))
+                .activeHours(activeHours)
+                .slowingDays(slowingDays)
                 .build();
+    }
+
+    /** Pour chaque leçon : combien d'apprenants l'ont ouverte (une ligne de progression) et combien l'ont terminée. */
+    private List<EvaluationPayloads.LessonStat> lessonStats(List<CourseLesson> lessons, List<LessonProgress> progressRows) {
+        Map<UUID, Set<UUID>> startedBy = new HashMap<>();
+        Map<UUID, Set<UUID>> completedBy = new HashMap<>();
+        for (LessonProgress p : progressRows) {
+            UUID lessonId = p.getLesson().getId();
+            startedBy.computeIfAbsent(lessonId, k -> new HashSet<>()).add(p.getLearner().getId());
+            if (p.isCompleted()) completedBy.computeIfAbsent(lessonId, k -> new HashSet<>()).add(p.getLearner().getId());
+        }
+        return lessons.stream().map(l -> EvaluationPayloads.LessonStat.builder()
+                .lessonId(l.getId().toString())
+                .moduleId(l.getModule().getId().toString())
+                .moduleTitle(l.getModule().getTitle())
+                .title(l.getTitle())
+                .type(l.getType().name())
+                .learnersStarted(startedBy.getOrDefault(l.getId(), Set.of()).size())
+                .learnersCompleted(completedBy.getOrDefault(l.getId(), Set.of()).size())
+                .build()).toList();
+    }
+
+    /** Résultats par quiz : qui a tenté, qui a réussi, note moyenne des meilleures tentatives, nombre de tentatives. */
+    private List<EvaluationPayloads.QuizStat> quizStats(List<CourseLesson> lessons, List<QuizAttempt> attemptRows) {
+        Map<UUID, List<QuizAttempt>> byQuiz = attemptRows.stream().collect(Collectors.groupingBy(a -> a.getLesson().getId()));
+        return lessons.stream().filter(l -> l.getType() == LessonType.QUIZ).map(l -> {
+            List<QuizAttempt> attempts = byQuiz.getOrDefault(l.getId(), List.of());
+            Map<UUID, Integer> bestByLearner = new HashMap<>();
+            attempts.stream().filter(a -> a.getScore() != null)
+                    .forEach(a -> bestByLearner.merge(a.getLearner().getId(), a.getScore(), Math::max));
+            return EvaluationPayloads.QuizStat.builder()
+                    .lessonId(l.getId().toString())
+                    .title(l.getTitle())
+                    .passThreshold(l.getQuizPassThreshold() == null ? 0 : l.getQuizPassThreshold())
+                    .learnersAttempted(attempts.stream().map(a -> a.getLearner().getId()).collect(Collectors.toSet()).size())
+                    .learnersPassed((int) attempts.stream().filter(a -> Boolean.TRUE.equals(a.getPassed()))
+                            .map(a -> a.getLearner().getId()).distinct().count())
+                    .averageBestScore(TrackingInsights.average(bestByLearner))
+                    .totalAttempts(attempts.size())
+                    .build();
+        }).toList();
     }
 
     @Override
