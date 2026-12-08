@@ -142,6 +142,8 @@ public class SecurityConfig {
                                 "/api/v1/coaching/checkouts/*",
                                 "/api/v1/certificates/*",
                                 "/api/v1/certificates/*/pdf",
+                                "/api/v1/certificates/*/card.png",
+                                "/api/v1/certificates/*/share",
                                 "/api/v1/site-settings",
                                 "/api/v1/sessions/**",
                                 "/api/v1/alumni",

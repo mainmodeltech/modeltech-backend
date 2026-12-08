@@ -79,6 +79,18 @@ public class Certificate extends BaseEntity {
     @Column(name = "includes_project", nullable = false, updatable = false)
     private boolean includesProject;
 
+    /** Nature du document (REUSSITE, PARTICIPATION, COACHING) : fixe le titre et la phrase imprimés. */
+    @Column(name = "kind", nullable = false, length = 20, updatable = false)
+    private String kind = "REUSSITE";
+
+    /** Texte libre qui remplace la phrase automatique du certificat (facultatif). */
+    @Column(name = "description", length = 400, updatable = false)
+    private String description;
+
+    /** Phrase d'introduction « avec honneurs et félicitations ». */
+    @Column(name = "honors", nullable = false, updatable = false)
+    private boolean honors;
+
     @Column(name = "signatory_name", nullable = false, updatable = false)
     private String signatoryName;
 

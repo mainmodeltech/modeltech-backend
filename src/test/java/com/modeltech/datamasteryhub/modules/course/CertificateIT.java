@@ -479,6 +479,97 @@ class CertificateIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void manualEntry_keepsTheKindTheFreeTextAndTheHonours_andThePdfPrintsThem() throws Exception {
+        JsonNode created = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Attowla Kouadio", "\"kind\":\"PARTICIPATION\",\"honors\":true,"
+                                + "\"description\":\"pour son assiduité et son travail pendant le coaching individuel.\"")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.kind").value("PARTICIPATION")));
+        String publicId = created.at("/data/publicId").asText();
+        Certificate saved = certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow();
+        assertThat(saved.getKind()).isEqualTo("PARTICIPATION");
+        assertThat(saved.isHonors()).isTrue();
+        assertThat(saved.getDescription()).startsWith("pour son assiduité");
+
+        mockMvc.perform(get("/api/v1/certificates/" + publicId))
+                .andExpect(jsonPath("$.data.kind").value("PARTICIPATION"))
+                .andExpect(jsonPath("$.data.honors").value(true))
+                .andExpect(jsonPath("$.data.description").value(org.hamcrest.Matchers.startsWith("pour son assiduité")));
+
+        byte[] pdf = mockMvc.perform(get("/api/v1/certificates/" + publicId + "/pdf")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        String text = new com.lowagie.text.pdf.parser.PdfTextExtractor(new com.lowagie.text.pdf.PdfReader(pdf)).getTextFromPage(1).replaceAll("\s+", " ");
+        assertThat(text).contains("DE PARTICIPATION", "avec honneurs et félicitations", "pour son assiduité");
+    }
+
+    // ── Aperçu de partage (LinkedIn, WhatsApp) ───────────────────────
+
+    @Test
+    void shareCard_isAPngForAValidCertificate_andIsPublic() throws Exception {
+        String publicId = issueAndGetId();
+        byte[] png = mockMvc.perform(get("/api/v1/certificates/" + publicId + "/card.png"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.IMAGE_PNG))
+                .andReturn().getResponse().getContentAsByteArray();
+        java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        assertThat(image.getWidth()).isEqualTo(1200);
+        assertThat(image.getHeight()).isEqualTo(630);
+    }
+
+    @Test
+    void sharePage_carriesTheOpenGraphTags_andEscapesWhatThePersonTyped() throws Exception {
+        JsonNode created = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Awa <b>O'Neil</b> & Co", "\"kind\":\"PARTICIPATION\"")))
+                .andExpect(status().isCreated()));
+        String publicId = created.at("/data/publicId").asText();
+
+        String html = mockMvc.perform(get("/api/v1/certificates/" + publicId + "/share"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Robots-Tag", "noindex"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        assertThat(html).contains("property=\"og:image\"", "/certificats/" + publicId + "/card.png",
+                "twitter:card", "summary_large_image", "og:image:width\" content=\"1200\"");
+        assertThat(html).contains("certificat de participation");
+        assertThat(html).doesNotContain("<b>").doesNotContain("O'Neil</b>");   // jamais de balise venue de la saisie
+        assertThat(html).contains("&lt;b&gt;");
+    }
+
+    @Test
+    void shareEndpoints_answerNotFoundForUnknownIds() throws Exception {
+        mockMvc.perform(get("/api/v1/certificates/MT-2026-XXX-00001-AAAA/share")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/certificates/MT-2026-XXX-00001-AAAA/card.png")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shareCard_ofARevokedCertificate_isStillServed_butMarkedRevoked() throws Exception {
+        String publicId = issueAndGetId();
+        mockMvc.perform(post("/api/v1/admin/certificates/" + publicId + "/revoke").with(staff("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Fraude constatée\"}")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/certificates/" + publicId + "/card.png")).andExpect(status().isOk());
+        String html = mockMvc.perform(get("/api/v1/certificates/" + publicId + "/share")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(html).contains("Certificat révoqué");
+    }
+
+    @Test
+    void manualEntry_defaultsToASuccessCertificate_andRefusesAnUnknownKind() throws Exception {
+        JsonNode created = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Awa Ndiaye", "")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.kind").value("REUSSITE")));
+        assertThat(certificateRepository.findByPublicIdAndIsDeletedFalse(created.at("/data/publicId").asText()).orElseThrow().isHonors()).isFalse();
+
+        mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Fatou Sow", "\"kind\":\"DIPLOME\"")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Fatou Sow", "\"description\":\"" + "x".repeat(401) + "\"")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void manualEntry_refusesTheSameCertificateTwice_untilItIsRevoked() throws Exception {
         String body = manualBody("Fatou Sow", "\"periodStart\":\"2026-10-05\",\"periodEnd\":\"2026-11-13\"");
         String first = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(body))

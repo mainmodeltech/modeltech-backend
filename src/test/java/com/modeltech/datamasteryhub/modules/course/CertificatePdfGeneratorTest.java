@@ -40,15 +40,15 @@ class CertificatePdfGeneratorTest {
         PdfReader reader = new PdfReader(pdf);
         assertThat(reader.getNumberOfPages()).isEqualTo(1);
         assertThat(reader.getPageSize(1).getWidth()).isGreaterThan(reader.getPageSize(1).getHeight());   // paysage
-        String text = new PdfTextExtractor(reader).getTextFromPage(1);
-        assertThat(text).contains("CERTIFICAT DE R", "Awa Ndiaye", "Excel VBA", "4 semaines, 32 h",
+        String text = new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+", " ");
+        assertThat(text).contains("CERTIFICAT", "DE R", "Awa Ndiaye", "Excel VBA", "4 semaines, 32 h",
                 "projet final", "Patrick Lionnel DOOKO", "Gérant, Model Technologie", "Moussa Fall", "MT-2026-VBA-00042-K7QX",
                 "30 sept. 2026", "model-technologie.com/certificats/MT-2026-VBA-00042-K7QX");
 
         // Aperçu pour contrôle visuel de la mise en page
         try (PDDocument document = PDDocument.load(pdf)) {
             File png = Path.of("target", "certificate-preview.png").toFile();
-            ImageIO.write(new PDFRenderer(document).renderImageWithDPI(0, 110), "png", png);
+            ImageIO.write(new PDFRenderer(document).renderImageWithDPI(0, 150), "png", png);
             assertThat(png).exists();
         }
         Files.write(Path.of("target", "certificate-preview.pdf"), pdf);
@@ -93,5 +93,45 @@ class CertificatePdfGeneratorTest {
         try (PDDocument document = PDDocument.load(pdf)) {
             ImageIO.write(new PDFRenderer(document).renderImageWithDPI(0, 80), "png", Path.of("target", "certificate-preview-long.png").toFile());
         }
+    }
+
+    @Test
+    void theKindChangesTheTitleAndTheSentence_andAFreeTextReplacesTheSentence() throws Exception {
+        java.time.LocalDate start = java.time.LocalDate.of(2026, 10, 5), end = java.time.LocalDate.of(2026, 11, 13);
+        CertificateDocument participation = new CertificateDocument(
+                "MT-2026-COA-00003-QQQQ", "Attowla Primaël Kouadio", "Data Analyst — Bases de données, SQL et Python", "2 mois",
+                List.of(), true, "Patrick Lionnel DOOKO", "Gérant, Model Technologie", null,
+                LocalDateTime.of(2026, 11, 20, 12, 0), "https://www.model-technologie.com/certificats/MT-2026-COA-00003-QQQQ",
+                start, end, CertificatePdfGenerator.Kind.PARTICIPATION, null, true);
+
+        byte[] pdf = generator.generate(participation);
+        String text = new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1).replace(' ', ' ').replaceAll("\s+", " ");
+        assertThat(text).contains("DE PARTICIPATION", "avec honneurs et félicitations", "pour avoir participé à la formation")
+                .doesNotContain("validé la formation").doesNotContain("projet final");
+        try (PDDocument document = PDDocument.load(pdf)) {
+            ImageIO.write(new PDFRenderer(document).renderImageWithDPI(0, 110), "png", Path.of("target", "certificate-preview-participation.png").toFile());
+        }
+
+        CertificateDocument coaching = new CertificateDocument(
+                "MT-2026-COA-00004-RRRR", "Awa Ndiaye", "Coaching data", null, List.of(), false,
+                "Patrick Lionnel DOOKO", "Gérant, Model Technologie", null, LocalDateTime.of(2026, 11, 20, 12, 0),
+                "https://www.model-technologie.com/certificats/MT-2026-COA-00004-RRRR", null, null,
+                CertificatePdfGenerator.Kind.COACHING, "pour son engagement tout au long de son accompagnement individuel en analyse de données.", false);
+        String coachingText = new PdfTextExtractor(new PdfReader(generator.generate(coaching))).getTextFromPage(1).replaceAll("\s+", " ");
+        assertThat(coachingText).contains("DE COACHING", "Ce certificat est décerné à", "pour son engagement tout au long")
+                .doesNotContain("pour avoir suivi").doesNotContain("honneurs");
+    }
+
+    @Test
+    void anUnknownKindFallsBackToSuccess_andACharacterTheFontLacksIsSimplified() {
+        assertThat(CertificatePdfGenerator.Kind.of(null)).isEqualTo(CertificatePdfGenerator.Kind.REUSSITE);
+        assertThat(CertificatePdfGenerator.Kind.of("n'importe quoi")).isEqualTo(CertificatePdfGenerator.Kind.REUSSITE);
+        assertThat(CertificatePdfGenerator.Kind.of("coaching")).isEqualTo(CertificatePdfGenerator.Kind.COACHING);
+
+        // Un nom contenant une lettre absente de la police ne casse pas le PDF
+        CertificateDocument odd = new CertificateDocument("MT-2026-X-00001-AAAA", "Ŋdiaye Sow", "Power BI", null, List.of(), false,
+                "Patrick Lionnel DOOKO", "Gérant, Model Technologie", null, LocalDateTime.of(2026, 1, 5, 9, 0),
+                "https://example.com/certificats/MT-2026-X-00001-AAAA");
+        assertThat(new String(generator.generate(odd), 0, 5)).isEqualTo("%PDF-");
     }
 }

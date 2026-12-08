@@ -34,6 +34,10 @@ public final class CertificatePayloads {
         private LocalDate periodEnd;
         private List<String> skills;
         private boolean includesProject;
+        @Schema(description = "REUSSITE, PARTICIPATION ou COACHING")
+        private String kind;
+        private String description;
+        private boolean honors;
         private LocalDateTime issuedAt;
         private String issuer;
         private String signatoryName;
@@ -70,6 +74,8 @@ public final class CertificatePayloads {
         private String sessionName;
         /** Saisi à la main : sans compte apprenant, sans e-mail. */
         private boolean manual;
+        /** REUSSITE, PARTICIPATION ou COACHING. */
+        private String kind;
         private LocalDate periodStart;
         private LocalDate periodEnd;
         /** Lien « Ajouter à mon profil LinkedIn » : l'équipe le partage avec la personne certifiée. */
@@ -128,6 +134,18 @@ public final class CertificatePayloads {
 
         @Schema(description = "Mentionne un projet final évalué")
         private Boolean includesProject;
+
+        @Schema(description = "Nature du certificat : REUSSITE (défaut), PARTICIPATION ou COACHING")
+        @jakarta.validation.constraints.Pattern(regexp = "REUSSITE|PARTICIPATION|COACHING",
+                message = "Le type doit être REUSSITE, PARTICIPATION ou COACHING")
+        private String kind;
+
+        @Size(max = 400, message = "Le texte libre est trop long (400 caractères au plus)")
+        @Schema(description = "Texte libre qui remplace la phrase automatique (facultatif)")
+        private String description;
+
+        @Schema(description = "Ajoute « avec honneurs et félicitations » à la phrase d'introduction")
+        private Boolean honors;
 
         @Size(max = 255, message = "Le nom du formateur est trop long (255 caractères au plus)")
         private String trainerName;

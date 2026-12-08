@@ -205,6 +205,9 @@ public class CertificateServiceImpl implements CertificateService {
         c.setPeriodEnd(end);
         c.setSkills(skills.stream().limit(6).toList());
         c.setIncludesProject(Boolean.TRUE.equals(request.getIncludesProject()));
+        c.setKind(CertificatePdfGenerator.Kind.of(request.getKind()).name());
+        c.setDescription(optionalPrintable(request.getDescription(), "Le texte libre"));
+        c.setHonors(Boolean.TRUE.equals(request.getHonors()));
         c.setSignatoryName(signatoryName);
         c.setSignatoryTitle(signatoryTitle);
         c.setTrainerName(trainer);
@@ -356,6 +359,9 @@ public class CertificateServiceImpl implements CertificateService {
                 .periodEnd(c.getPeriodEnd())
                 .skills(c.getSkills())
                 .includesProject(c.isIncludesProject())
+                .kind(c.getKind())
+                .description(c.getDescription())
+                .honors(c.isHonors())
                 .issuedAt(c.getIssuedAt())
                 .issuer(issuer)
                 .signatoryName(c.getSignatoryName())
@@ -444,7 +450,8 @@ public class CertificateServiceImpl implements CertificateService {
         return new CertificatePdfGenerator.CertificateDocument(
                 c.getPublicId(), c.getRecipientName(), c.getFormationTitle(), c.getDurationLabel(),
                 c.getSkills(), c.isIncludesProject(), c.getSignatoryName(), c.getSignatoryTitle(),
-                c.getTrainerName(), c.getIssuedAt(), verifyUrl(c.getPublicId()), c.getPeriodStart(), c.getPeriodEnd());
+                c.getTrainerName(), c.getIssuedAt(), verifyUrl(c.getPublicId()), c.getPeriodStart(), c.getPeriodEnd(),
+                CertificatePdfGenerator.Kind.of(c.getKind()), c.getDescription(), c.isHonors());
     }
 
     private String verifyUrl(String publicId) {
@@ -519,6 +526,7 @@ public class CertificateServiceImpl implements CertificateService {
                 .learnerEmail(c.getLearner() != null ? c.getLearner().getEmail() : null)
                 .formationId(c.getBootcamp() != null ? c.getBootcamp().getId() : null)
                 .manual(c.isManualEntry())
+                .kind(c.getKind())
                 .periodStart(c.getPeriodStart())
                 .periodEnd(c.getPeriodEnd())
                 .linkedInUrl(c.isValid() ? linkedInUrl(c) : null)

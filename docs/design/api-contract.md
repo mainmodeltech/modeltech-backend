@@ -315,8 +315,10 @@ Maquette : `docs/design/certificat-apercu.png` (logo Model Technologie, nom du l
 
 | Méthode | Chemin | Effet |
 |---|---|---|
-| GET | `/certificates/{publicId}` (**public**) | `ApiResponse<{publicId, status VALID|REVOKED, recipientName, formationTitle, durationLabel, skills[], includesProject, issuedAt, issuer, signatoryName, signatoryTitle, revokedAt}>` ; 404 si inconnu. Aucune donnée de contact. Page front à créer : `/certificats/:publicId` (le QR et l'e-mail y renvoient) |
+| GET | `/certificates/{publicId}` (**public**) | `ApiResponse<{publicId, status VALID|REVOKED, recipientName, formationTitle, durationLabel, skills[], includesProject, kind REUSSITE|PARTICIPATION|COACHING, description, honors, periodStart, periodEnd, issuedAt, issuer, signatoryName, signatoryTitle, revokedAt}>` ; 404 si inconnu. Aucune donnée de contact. Page front à créer : `/certificats/:publicId` (le QR et l'e-mail y renvoient) |
 | GET | `/certificates/{publicId}/pdf` (**public**) | PDF ; 410 si révoqué |
+| GET | `/certificates/{publicId}/card.png` (**public**) | Image d'aperçu 1200 × 630 (PNG, cache 1 h) pour le partage LinkedIn/WhatsApp ; en niveaux de gris avec « RÉVOQUÉ » si révoqué ; 404 si inconnu ou à valider. Sans limite d'appels par IP (relayée par nginx, toutes les requêtes viendraient de l'IP du site) : image mise en cache |
+| GET | `/certificates/{publicId}/share` (**public**) | Page HTML minimale lue par les robots de partage : balises Open Graph / Twitter (titre, description, `og:image` = `{site}/certificats/{id}/card.png`), redirection vers la page de vérification, `X-Robots-Tag: noindex`. Tout texte saisi est échappé. 404 si inconnu ou à valider. Le site (nginx) y route les robots à la place de `/certificats/{id}` |
 | GET | `/learner/certificates` | `[{publicId, formationId, formationTitle, issuedAt, status, verifyUrl, pdfPath, linkedInUrl}]` (JSON brut) |
 | GET | `/admin/certificates?status=` | liste paginée (`ApiResponse`) |
 | POST | `/admin/sessions/{sid}/learners/{lid}/certificate` | `{force?, reason?}` → 201 ; 409 conditions manquantes ou déjà délivré ; 403 `force` sans rôle ADMIN ; 400 `force` sans motif |
