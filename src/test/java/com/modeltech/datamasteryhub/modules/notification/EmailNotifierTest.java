@@ -169,6 +169,55 @@ class EmailNotifierTest {
         preview("facture");
     }
 
+    private CertificateNotice manualNotice(String kind, boolean honors, boolean preview) {
+        return new CertificateNotice("francelin@example.com", "Francelin Kouassi", "Power BI — Data Analyst", "MT-2026-PB-00031-K7QX",
+                "https://staging.model-technologie.com/certificats/MT-2026-PB-00031-K7QX", "https://www.linkedin.com/profile/add?name=Power+BI",
+                new byte[]{1, 2, 3}, true, kind, honors, preview);
+    }
+
+    @Test
+    void manualCertificate_isHandedOver_withoutClaimingTheCourseJustEnded() throws Exception {
+        notifier.sendCertificateReadyEmail(manualNotice("PARTICIPATION", true, false));
+        assertThat(types).containsExactly("CERTIFICATE_READY");
+        assertThat(sent.get(0).getSubject()).isEqualTo("Votre certificat est prêt — Power BI — Data Analyst");
+        MailParts mail = last();
+        assertThat(mail.html).contains("Bonjour Francelin Kouassi,")
+                .contains("certificat de participation")
+                .contains("avec honneurs et félicitations")
+                .contains("Ajouter à mon profil LinkedIn")
+                .contains("valoriser votre parcours")
+                .contains("parce que vous avez suivi une formation Model Technologie")
+                .contains("/contact")
+                .doesNotContain("Vous avez rempli toutes les conditions");
+        assertThat(mail.text).contains("MT-2026-PB-00031-K7QX");
+        assertThat(mail.attachments).containsExactly("Certificat-MT-2026-PB-00031-K7QX.pdf");
+        preview("certificat-manuel-participation");
+
+        notifier.sendCertificateReadyEmail(manualNotice("COACHING", false, false));
+        assertThat(last().html).contains("certificat de coaching").doesNotContain("honneurs");
+        preview("certificat-manuel-coaching");
+
+        notifier.sendCertificateReadyEmail(manualNotice("REUSSITE", false, false));
+        assertThat(last().html).contains("certificat de réussite").contains("pour la formation").doesNotContain("Vous avez rempli toutes les conditions");
+        preview("certificat-manuel-reussite");
+    }
+
+    @Test
+    void certificatePreview_isMarkedAndLoggedApart() throws Exception {
+        notifier.sendCertificateReadyEmail(manualNotice("PARTICIPATION", false, true));
+        assertThat(types).containsExactly("CERTIFICATE_PREVIEW");
+        assertThat(sent.get(0).getSubject()).isEqualTo("[Aperçu] Votre certificat est prêt — Power BI — Data Analyst");
+    }
+
+    @Test
+    void accountCertificate_keepsItsHistoricalWording() throws Exception {
+        notifier.sendCertificateReadyEmail(new CertificateNotice("awa@example.com", "Awa", "Power BI", "MT-2026-PB-00012",
+                "https://staging.model-technologie.com/certificats/MT-2026-PB-00012", "https://www.linkedin.com/profile/add", new byte[]{1}));
+        MailParts mail = last();
+        assertThat(mail.html).contains("Bonjour Awa,").contains("Vous avez rempli toutes les conditions de la formation")
+                .doesNotContain("parce que vous avez suivi");
+    }
+
     @Test
     void accountMails_passwordReset_invitations_newsletter_enrollment() throws Exception {
         notifier.sendPasswordResetEmail("awa@example.com", "https://staging.model-technologie.com/reinitialiser-mot-de-passe?token=t1", 15);

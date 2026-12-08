@@ -30,6 +30,11 @@ public interface CertificateRepository extends SoftDeleteRepository<Certificate,
     List<Certificate> findAllByManualEntryTrueAndRecipientNameIgnoreCaseAndFormationTitleIgnoreCaseAndStatusAndIsDeletedFalse(
             String recipientName, String formationTitle, String status);
 
+    /** Note l'envoi par e-mail ; sans toucher aux autres colonnes. Le contexte est vidé : l'entité déjà lue ne garderait pas la nouvelle date. */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Certificate c SET c.lastEmailedAt = :at WHERE c.publicId = :publicId")
+    int markEmailed(@Param("publicId") String publicId, @Param("at") java.time.LocalDateTime at);
+
     @Query(value = """
             SELECT c FROM Certificate c
             LEFT JOIN FETCH c.learner

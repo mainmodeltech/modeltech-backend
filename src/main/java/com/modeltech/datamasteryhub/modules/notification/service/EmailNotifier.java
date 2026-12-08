@@ -199,19 +199,50 @@ public class EmailNotifier {
     }
 
     public void sendCertificateReadyEmail(CertificateNotice n) {
-        EmailContent content = EmailContent.builder("Félicitations, votre certificat est prêt")
-                .preheader("Certificat de réussite — " + n.formationTitle())
-                .greetingFor(n.firstName())
-                .paragraph("Vous avez rempli toutes les conditions de la formation **« " + n.formationTitle() + " »**. "
-                        + "Votre certificat de réussite est en pièce jointe (PDF).")
-                .details(List.of(entry("Formation", n.formationTitle()), entry("N° du certificat", n.publicId())))
-                .button("Voir la page de vérification", n.verifyUrl())
-                .secondaryButton("Ajouter à mon profil LinkedIn", n.linkedInUrl())
-                .note("La page de vérification peut être partagée avec un employeur : elle confirme l'authenticité du certificat.")
-                .signature("Bravo, et à très bientôt !\nL'équipe Model Technologie")
-                .build();
-        mailer.send(n.to(), "Votre certificat est prêt — " + n.formationTitle(), content, "CERTIFICATE_READY", null,
+        EmailContent.Builder builder = EmailContent.builder("Félicitations, votre certificat est prêt")
+                .greetingFor(n.firstName());
+        if (n.manual()) {
+            // Certificat saisi à la main, souvent pour d'anciens apprenants : on remet un document, sans dire que le parcours vient de finir
+            String honors = n.honors() ? " Il est décerné avec honneurs et félicitations." : "";
+            builder.preheader(manualCertificateName(n.kind()) + " — " + n.formationTitle())
+                    .paragraph("Nous avons le plaisir de vous remettre votre **" + manualCertificateName(n.kind()) + "** "
+                            + manualCertificateObject(n.kind(), n.formationTitle()) + "." + honors)
+                    .paragraph("Vous le trouverez en pièce jointe (PDF).")
+                    .details(List.of(entry("Formation", n.formationTitle()), entry("N° du certificat", n.publicId())))
+                    .button("Voir la page de vérification", n.verifyUrl())
+                    .secondaryButton("Ajouter à mon profil LinkedIn", n.linkedInUrl())
+                    .note("Le partager sur LinkedIn est une belle façon de valoriser votre parcours : la page de vérification "
+                            + "confirme son authenticité à tout employeur ou client, par lien ou en scannant le QR code du PDF.")
+                    .signature("Bravo, et à très bientôt !\nL'équipe Model Technologie")
+                    .footnote("Vous recevez cet e-mail parce que vous avez suivi une formation Model Technologie. "
+                            + "Il ne vous concerne pas ? Dites-le-nous sur " + admin("/contact") + " et nous supprimerons votre adresse.");
+        } else {
+            builder.preheader("Certificat de réussite — " + n.formationTitle())
+                    .paragraph("Vous avez rempli toutes les conditions de la formation **« " + n.formationTitle() + " »**. "
+                            + "Votre certificat de réussite est en pièce jointe (PDF).")
+                    .details(List.of(entry("Formation", n.formationTitle()), entry("N° du certificat", n.publicId())))
+                    .button("Voir la page de vérification", n.verifyUrl())
+                    .secondaryButton("Ajouter à mon profil LinkedIn", n.linkedInUrl())
+                    .note("La page de vérification peut être partagée avec un employeur : elle confirme l'authenticité du certificat.")
+                    .signature("Bravo, et à très bientôt !\nL'équipe Model Technologie");
+        }
+        String subject = (n.preview() ? "[Aperçu] " : "") + "Votre certificat est prêt — " + n.formationTitle();
+        mailer.send(n.to(), subject, builder.build(), n.preview() ? "CERTIFICATE_PREVIEW" : "CERTIFICATE_READY", null,
                 List.of(new TemplatedMailer.Attachment("Certificat-" + n.publicId() + ".pdf", n.pdf(), "application/pdf")));
+    }
+
+    private static String manualCertificateName(String kind) {
+        return switch (kind == null ? "REUSSITE" : kind) {
+            case "PARTICIPATION" -> "certificat de participation";
+            case "COACHING" -> "certificat de coaching";
+            default -> "certificat de réussite";
+        };
+    }
+
+    private static String manualCertificateObject(String kind, String formationTitle) {
+        return "COACHING".equals(kind)
+                ? "(**« " + formationTitle + " »**)"
+                : ("PARTICIPATION".equals(kind) ? "à la formation " : "pour la formation ") + "**« " + formationTitle + " »**";
     }
 
     public void sendInvoiceEmail(InvoiceNotice n) {
