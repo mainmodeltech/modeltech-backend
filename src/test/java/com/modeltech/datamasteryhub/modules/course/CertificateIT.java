@@ -591,7 +591,7 @@ class CertificateIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void manualEntry_hasNoAccountToEmail_soResendIsRefusedClearly_andOldDatesKeepTheirYear() throws Exception {
+    void manualEntry_withoutAnAddress_refusesToSendClearly_andOldDatesKeepTheirYear() throws Exception {
         JsonNode created = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
                         .content(manualBody("Fatou Sow", "\"issuedOn\":\"2025-12-20\"")))
                 .andExpect(status().isCreated()));
@@ -601,9 +601,143 @@ class CertificateIT extends AbstractIntegrationTest {
 
         mockMvc.perform(post("/api/v1/admin/certificates/" + publicId + "/resend").with(staff("PEDAGOGY")))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("saisi à la main")));
-        certificateService.notifyIssued(publicId);   // appelé par l'écouteur d'événements : sans compte, il ne fait rien
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("pas d'adresse e-mail")));
+        certificateService.notifyIssued(publicId);   // appelé par l'écouteur d'événements : sans adresse, il ne fait rien
         verify(notificationService, org.mockito.Mockito.never()).sendCertificateReadyEmail(org.mockito.ArgumentMatchers.any());
+        assertThat(created.at("/data/recipientEmail").isNull()).isTrue();
+        assertThat(created.at("/data/lastEmailedAt").isNull()).isTrue();
+    }
+
+    // ── Envoi par e-mail d'un certificat saisi à la main ─────────────
+
+    private CertificateNotice lastNotice() {
+        ArgumentCaptor<CertificateNotice> notice = ArgumentCaptor.forClass(CertificateNotice.class);
+        verify(notificationService, org.mockito.Mockito.atLeastOnce()).sendCertificateReadyEmail(notice.capture());
+        return notice.getValue();
+    }
+
+    @Test
+    void manualEntry_withAnAddress_sendsTheCertificateRightAway_andRemembersIt() throws Exception {
+        JsonNode created = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Francelin Kouassi", "\"kind\":\"PARTICIPATION\",\"honors\":true,\"email\":\"  Francelin@Example.COM \"")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.recipientEmail").value("francelin@example.com")));
+        String publicId = created.at("/data/publicId").asText();
+
+        // L'écouteur « après validation » ne se déclenche pas dans un test annulé : on vérifie l'événement, puis on l'exécute à la main
+        // (la note d'envoi, elle, est vérifiée avec une validation réelle dans CertificateEmailCommitIT)
+        assertThat(applicationEvents.stream(CertificateIssuedEvent.class).map(CertificateIssuedEvent::publicId)).containsExactly(publicId);
+        certificateService.notifyIssued(publicId);
+
+        CertificateNotice notice = lastNotice();
+        assertThat(notice.to()).isEqualTo("francelin@example.com");
+        assertThat(notice.manual()).isTrue();
+        assertThat(notice.firstName()).as("pas de prénom connu : le nom complet").isEqualTo("Francelin Kouassi");
+        assertThat(notice.kind()).isEqualTo("PARTICIPATION");
+        assertThat(notice.honors()).isTrue();
+        assertThat(notice.preview()).isFalse();
+        assertThat(notice.publicId()).isEqualTo(publicId);
+        assertThat(new String(notice.pdf(), 0, 5)).isEqualTo("%PDF-");
+
+        JsonNode list = json(mockMvc.perform(get("/api/v1/admin/certificates").param("status", "VALID").with(staff("PEDAGOGY"))).andExpect(status().isOk()));
+        assertThat(list.at("/data/0/recipientEmail").asText()).isEqualTo("francelin@example.com");
+    }
+
+    @Test
+    void manualEntry_theAddressNeverReachesThePublicPage() throws Exception {
+        String publicId = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Francelin Kouassi", "\"email\":\"francelin@example.com\"")))
+                .andExpect(status().isCreated())).at("/data/publicId").asText();
+        String body = mockMvc.perform(get("/api/v1/certificates/" + publicId)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("francelin@example.com").doesNotContain("recipientEmail").doesNotContain("lastEmailed");
+        String share = mockMvc.perform(get("/api/v1/certificates/" + publicId + "/share")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(share).doesNotContain("francelin@example.com");
+    }
+
+    @Test
+    void manualEntry_canBeIssuedWithoutSending_thenSentLater() throws Exception {
+        String publicId = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Francelin Kouassi", "\"email\":\"francelin@example.com\",\"sendEmail\":false")))
+                .andExpect(status().isCreated())).at("/data/publicId").asText();
+        assertThat(applicationEvents.stream(CertificateIssuedEvent.class)).as("envoi refusé : aucun événement").isEmpty();
+        verify(notificationService, org.mockito.Mockito.never()).sendCertificateReadyEmail(org.mockito.ArgumentMatchers.any());
+        assertThat(certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow().getLastEmailedAt()).isNull();
+
+        mockMvc.perform(post("/api/v1/admin/certificates/" + publicId + "/resend").with(staff("PEDAGOGY"))).andExpect(status().isOk());
+        assertThat(lastNotice().to()).isEqualTo("francelin@example.com");
+        assertThat(certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow().getLastEmailedAt()).isNotNull();
+    }
+
+    @Test
+    void manualEntry_refusesABadAddress_orASendRequestWithoutOne() throws Exception {
+        for (String extra : new String[]{"\"email\":\"pas-une-adresse\"", "\"sendEmail\":true", "\"email\":\"" + "x".repeat(250) + "@example.com\""}) {
+            mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(manualBody("Fatou Sow", extra)))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(certificateRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void setEmail_addsTheAddressOfAnExistingManualCertificate_andCanSendIt() throws Exception {
+        String publicId = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Francelin Kouassi", "")))
+                .andExpect(status().isCreated())).at("/data/publicId").asText();
+        String url = "/api/v1/admin/certificates/" + publicId + "/email";
+
+        mockMvc.perform(put(url).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"mauvaise\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put(url).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"Francelin@Example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.recipientEmail").value("francelin@example.com"))
+                .andExpect(jsonPath("$.data.lastEmailedAt").doesNotExist());
+        verify(notificationService, org.mockito.Mockito.never()).sendCertificateReadyEmail(org.mockito.ArgumentMatchers.any());
+
+        mockMvc.perform(put(url).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"autre@example.com\",\"send\":true}"))
+                .andExpect(status().isOk());
+        assertThat(applicationEvents.stream(CertificateIssuedEvent.class).map(CertificateIssuedEvent::publicId)).contains(publicId);
+        certificateService.notifyIssued(publicId);   // l'écouteur « après validation » ne tourne pas dans un test annulé
+        assertThat(lastNotice().to()).isEqualTo("autre@example.com");
+        assertThat(certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow().getRecipientEmail()).isEqualTo("autre@example.com");
+    }
+
+    @Test
+    void setEmail_isReservedToTheOverrideRight_andRefusedForAccountsAndRevokedCertificates() throws Exception {
+        // Le certificat d'un compte d'abord : `eligibleAndGetId` prend le premier certificat de la base
+        String accountCertificate = issueAndGetId();
+        String publicId = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Francelin Kouassi", "")))
+                .andExpect(status().isCreated())).at("/data/publicId").asText();
+        String url = "/api/v1/admin/certificates/" + publicId + "/email";
+        String body = "{\"email\":\"francelin@example.com\"}";
+
+        mockMvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put(url).with(staff("TRAINER")).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        var manageOnly = TestAuth.withPermissions("manage-only@test.local", Permission.CERTIFICATES_MANAGE, Permission.CERTIFICATES_VIEW);
+        mockMvc.perform(put(url).with(manageOnly).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/admin/certificates/" + publicId + "/revoke").with(staff("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Erreur de saisie\"}")).andExpect(status().isOk());
+        mockMvc.perform(put(url).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+
+        mockMvc.perform(put("/api/v1/admin/certificates/" + accountCertificate + "/email").with(staff("PEDAGOGY"))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void previewEmail_goesToThePersonWhoAsks_andIsNotRecordedAsSent() throws Exception {
+        String publicId = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Francelin Kouassi", "\"email\":\"francelin@example.com\",\"sendEmail\":false")))
+                .andExpect(status().isCreated())).at("/data/publicId").asText();
+
+        mockMvc.perform(post("/api/v1/admin/certificates/" + publicId + "/preview-email").with(staff("PEDAGOGY"))).andExpect(status().isOk());
+        CertificateNotice notice = lastNotice();
+        assertThat(notice.to()).isEqualTo("staff@test.local");
+        assertThat(notice.preview()).isTrue();
+        assertThat(notice.manual()).isTrue();
+        assertThat(certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow().getLastEmailedAt()).isNull();
+        mockMvc.perform(post("/api/v1/admin/certificates/" + publicId + "/preview-email")).andExpect(status().isUnauthorized());
     }
 
     /** Le formateur « staff@test.local » (rôle TRAINER) est celui de la session. */

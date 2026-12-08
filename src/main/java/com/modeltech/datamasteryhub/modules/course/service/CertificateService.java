@@ -28,9 +28,16 @@ public interface CertificateService {
 
     /**
      * Délivre un certificat saisi à la main, sans compte apprenant ni formation du catalogue (cohorte terminée hors suivi, par exemple).
-     * Aucune condition n'est vérifiée : l'appelant doit détenir le droit de dérogation. Valide aussitôt, aucun e-mail.
+     * Aucune condition n'est vérifiée : l'appelant doit détenir le droit de dérogation. Valide aussitôt ; envoie le certificat par
+     * e-mail si une adresse est fournie (sauf demande contraire).
      */
     CertificatePayloads.AdminCertificate issueManual(CertificatePayloads.ManualIssueRequest request, String actorEmail);
+
+    /** Ajoute ou corrige l'adresse d'un certificat saisi à la main, et l'envoie tout de suite si demandé. */
+    CertificatePayloads.AdminCertificate setRecipientEmail(String publicId, CertificatePayloads.RecipientEmailRequest request, String actorEmail);
+
+    /** Envoie à l'équipe (à la personne connectée) l'e-mail tel que le destinataire le recevra, pour le relire. */
+    void sendPreviewEmail(String publicId, String actorEmail);
 
     CertificatePayloads.AdminCertificate revoke(String publicId, String reason, String actorEmail);
 
@@ -43,8 +50,8 @@ public interface CertificateService {
     /** PDF d'aperçu (filigrane) d'un certificat à valider ou valide, réservé à l'équipe. */
     byte[] preview(String publicId);
 
-    /** Renvoie l'e-mail « certificat prêt » (avec le PDF). */
-    void resend(String publicId);
+    /** Envoie ou renvoie l'e-mail « certificat prêt » (avec le PDF) ; 409 si le certificat n'a aucune adresse. */
+    void resend(String publicId, String actorEmail);
 
     Page<CertificatePayloads.AdminCertificate> findAllForAdmin(String status, Pageable pageable);
 

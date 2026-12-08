@@ -92,8 +92,24 @@ public class AdminCertificateController {
     }
 
     @PostMapping("/certificates/{publicId}/resend")
-    public ResponseEntity<ApiResponse<Void>> resend(@PathVariable String publicId) {
-        certificateService.resend(publicId);
-        return ResponseEntity.ok(ApiResponse.ok("E-mail renvoyé", null));
+    public ResponseEntity<ApiResponse<Void>> resend(@PathVariable String publicId, Authentication authentication) {
+        certificateService.resend(publicId, authentication.getName());
+        return ResponseEntity.ok(ApiResponse.ok("E-mail envoyé", null));
+    }
+
+    /** Ajoute ou corrige l'adresse d'un certificat saisi à la main (réservé au droit de dérogation, comme la saisie). */
+    @PutMapping("/certificates/{publicId}/email")
+    public ResponseEntity<ApiResponse<CertificatePayloads.AdminCertificate>> setEmail(
+            @PathVariable String publicId, @Valid @RequestBody CertificatePayloads.RecipientEmailRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok("Adresse enregistrée",
+                certificateService.setRecipientEmail(publicId, request, authentication.getName())));
+    }
+
+    /** S'envoie à soi-même l'e-mail du certificat, pour le relire avant de l'envoyer au destinataire. */
+    @PostMapping("/certificates/{publicId}/preview-email")
+    public ResponseEntity<ApiResponse<Void>> previewEmail(@PathVariable String publicId, Authentication authentication) {
+        certificateService.sendPreviewEmail(publicId, authentication.getName());
+        return ResponseEntity.ok(ApiResponse.ok("Aperçu envoyé à " + authentication.getName(), null));
     }
 }

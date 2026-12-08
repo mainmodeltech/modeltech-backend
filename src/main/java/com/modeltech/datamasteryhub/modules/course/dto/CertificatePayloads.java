@@ -72,8 +72,12 @@ public final class CertificatePayloads {
         private String formationTitle;
         private UUID sessionId;
         private String sessionName;
-        /** Saisi à la main : sans compte apprenant, sans e-mail. */
+        /** Saisi à la main : sans compte apprenant. */
         private boolean manual;
+        /** Adresse à laquelle part le certificat : celle du compte, ou celle saisie pour un certificat manuel (vide : rien ne peut partir). */
+        private String recipientEmail;
+        /** Dernier envoi demandé par e-mail (vide : jamais envoyé). */
+        private LocalDateTime lastEmailedAt;
         /** REUSSITE, PARTICIPATION ou COACHING. */
         private String kind;
         private LocalDate periodStart;
@@ -153,6 +157,36 @@ public final class CertificatePayloads {
         @PastOrPresent(message = "La date de délivrance ne peut pas être dans le futur")
         @Schema(description = "Date imprimée sur le certificat ; aujourd'hui par défaut")
         private LocalDate issuedOn;
+
+        @jakarta.validation.constraints.Email(message = "Cette adresse e-mail n'est pas valide")
+        @Size(max = 255, message = "L'adresse e-mail est trop longue (255 caractères au plus)")
+        @Schema(description = "Adresse du destinataire (facultative) : sans elle, rien ne peut lui être envoyé")
+        private String email;
+
+        @Schema(description = "Envoyer le certificat par e-mail dès la délivrance ; vrai par défaut quand une adresse est fournie")
+        private Boolean sendEmail;
+
+        /** Les espaces autour d'une adresse collée ne la rendent pas invalide. */
+        public void setEmail(String email) {
+            this.email = email == null ? null : email.trim();
+        }
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "Ajouter ou corriger l'adresse e-mail d'un certificat saisi à la main")
+    public static class RecipientEmailRequest {
+        @NotBlank(message = "L'adresse e-mail est obligatoire")
+        @jakarta.validation.constraints.Email(message = "Cette adresse e-mail n'est pas valide")
+        @Size(max = 255, message = "L'adresse e-mail est trop longue (255 caractères au plus)")
+        private String email;
+
+        @Schema(description = "Envoyer le certificat à cette adresse tout de suite")
+        private Boolean send;
+
+        public void setEmail(String email) {
+            this.email = email == null ? null : email.trim();
+        }
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor

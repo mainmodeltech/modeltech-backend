@@ -31,6 +31,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -194,10 +195,17 @@ public class CertificateServiceImpl implements CertificateService {
                             + "). Révoquez-le d'abord si vous voulez le délivrer de nouveau.");
                 });
 
+        String email = normalizeEmail(request.getEmail());
+        if (Boolean.TRUE.equals(request.getSendEmail()) && email == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indiquez une adresse e-mail pour envoyer le certificat.");
+        }
+        boolean sendNow = email != null && !Boolean.FALSE.equals(request.getSendEmail());
+
         LocalDateTime issuedAt = request.getIssuedOn() == null ? LocalDateTime.now() : request.getIssuedOn().atTime(12, 0);
         Certificate c = new Certificate();
         c.setPublicId(nextPublicId(codeFromTitle(title), issuedAt));
         c.setManualEntry(true);
+        c.setRecipientEmail(email);
         c.setRecipientName(name);
         c.setFormationTitle(title);
         c.setDurationLabel(duration);
@@ -221,9 +229,11 @@ public class CertificateServiceImpl implements CertificateService {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("saisie", "manuelle, sans compte apprenant");
         if (start != null) details.put("période", start + " → " + end);
+        if (email != null) details.put("e-mail", email + (sendNow ? " (envoi immédiat)" : " (sans envoi)"));
         audit.record(AuditAction.CERTIFICATE_ISSUED, "Certificate", saved.getPublicId(),
                 "Certificat " + saved.getPublicId() + " délivré par saisie manuelle à " + name + " pour « " + title + " »",
                 details, AuditFlag.OVERRIDE);
+        if (sendNow) events.publishEvent(new CertificateIssuedEvent(saved.getPublicId()));   // e-mail envoyé après validation de la transaction
         return toAdmin(saved);
     }
 
@@ -325,14 +335,53 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public void resend(String publicId) {
+    @Transactional
+    public void resend(String publicId, String actorEmail) {
         Certificate c = requireByPublicId(publicId);
         if (!c.isValid()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce certificat est révoqué.");
-        if (c.getLearner() == null) {
+        String to = recipientAddress(c);
+        if (to == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ce certificat a été saisi à la main : il n'est lié à aucun compte, aucun e-mail ne peut partir. Partagez son lien de vérification.");
+                    "Ce certificat n'a pas d'adresse e-mail : ajoutez-en une, puis envoyez-le. Vous pouvez aussi partager son lien de vérification.");
         }
-        notifyIssued(publicId);
+        deliver(c, to, false);
+        certificateRepository.markEmailed(publicId, LocalDateTime.now());   // transaction d'écriture de cette méthode
+        audit.record(AuditAction.CERTIFICATE_EMAILED, "Certificate", publicId,
+                "Certificat " + publicId + " de " + c.getRecipientName() + " envoyé par e-mail à " + to + " par " + actorEmail);
+        log.info("Certificat {} envoyé à {} par {}", publicId, to, actorEmail);
+    }
+
+    @Override
+    @Transactional
+    public CertificatePayloads.AdminCertificate setRecipientEmail(String publicId, CertificatePayloads.RecipientEmailRequest request,
+                                                                  String actorEmail) {
+        Certificate c = requireByPublicId(publicId);
+        if (!c.isManualEntry()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce certificat est lié à un compte apprenant : son adresse est celle du compte.");
+        }
+        if (!c.isValid()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce certificat est révoqué.");
+        String email = normalizeEmail(request.getEmail());
+        if (email == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "L'adresse e-mail est obligatoire.");
+        String previous = c.getRecipientEmail();
+        c.setRecipientEmail(email);
+        Certificate saved = certificateRepository.save(c);
+        audit.record(AuditAction.CERTIFICATE_EMAIL_SET, "Certificate", publicId,
+                "Adresse e-mail du certificat " + publicId + " (" + c.getRecipientName() + ") "
+                        + (previous == null ? "ajoutée : " : "changée : " + previous + " → ") + email + " par " + actorEmail);
+        if (Boolean.TRUE.equals(request.getSend())) events.publishEvent(new CertificateIssuedEvent(publicId));
+        return toAdmin(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void sendPreviewEmail(String publicId, String actorEmail) {
+        Certificate c = requireByPublicId(publicId);
+        if (!c.isValid()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce certificat est révoqué.");
+        if (actorEmail == null || !actorEmail.contains("@")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Votre compte n'a pas d'adresse e-mail à laquelle envoyer l'aperçu.");
+        }
+        deliver(c, actorEmail, true);
     }
 
     @Override
@@ -405,11 +454,39 @@ public class CertificateServiceImpl implements CertificateService {
     @Transactional(readOnly = true)   // lecture seule : participe à la transaction déjà validée quand il est appelé après commit
     public void notifyIssued(String publicId) {
         Certificate c = requireByPublicId(publicId);
+        String to = recipientAddress(c);
+        if (to == null) return;   // saisi à la main sans adresse : personne à prévenir
+        deliver(c, to, false);
+        markEmailedAfterCommit(c.getPublicId());
+    }
+
+    /** Adresse d'envoi : celle du compte apprenant, sinon celle saisie pour un certificat manuel (peut être absente). */
+    private String recipientAddress(Certificate c) {
+        String email = c.getLearner() != null ? c.getLearner().getEmail() : c.getRecipientEmail();
+        return email == null || email.isBlank() ? null : email;
+    }
+
+    /** Compose l'e-mail (PDF en pièce jointe) et le confie à l'envoi asynchrone. L'appelant note l'envoi (sauf aperçu). */
+    private void deliver(Certificate c, String to, boolean preview) {
         Learner learner = c.getLearner();
-        if (learner == null) return;   // saisi à la main : personne à prévenir
         notificationService.sendCertificateReadyEmail(new CertificateNotice(
-                learner.getEmail(), learner.getFirstName(), c.getFormationTitle(), c.getPublicId(),
-                verifyUrl(c.getPublicId()), linkedInUrl(c), render(c)));
+                to, learner != null ? learner.getFirstName() : c.getRecipientName(), c.getFormationTitle(), c.getPublicId(),
+                verifyUrl(c.getPublicId()), linkedInUrl(c), render(c), learner == null, c.getKind(), c.isHonors(), preview));
+    }
+
+    /**
+     * Note l'envoi dans sa propre transaction : appelé par l'écouteur « après validation », la transaction d'origine est déjà terminée
+     * (et celle de {@link #notifyIssued} est en lecture seule) : une écriture qui la rejoindrait serait perdue.
+     */
+    private void markEmailedAfterCommit(String publicId) {
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        tx.executeWithoutResult(status -> certificateRepository.markEmailed(publicId, LocalDateTime.now()));
+    }
+
+    /** Adresse nettoyée et en minuscules, ou null si elle est vide. */
+    private static String normalizeEmail(String value) {
+        return value == null || value.isBlank() ? null : value.trim().toLowerCase(Locale.ROOT);
     }
 
     @Override
@@ -526,6 +603,8 @@ public class CertificateServiceImpl implements CertificateService {
                 .learnerEmail(c.getLearner() != null ? c.getLearner().getEmail() : null)
                 .formationId(c.getBootcamp() != null ? c.getBootcamp().getId() : null)
                 .manual(c.isManualEntry())
+                .recipientEmail(recipientAddress(c))
+                .lastEmailedAt(c.getLastEmailedAt())
                 .kind(c.getKind())
                 .periodStart(c.getPeriodStart())
                 .periodEnd(c.getPeriodEnd())

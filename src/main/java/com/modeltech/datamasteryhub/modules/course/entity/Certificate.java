@@ -72,9 +72,17 @@ public class Certificate extends BaseEntity {
     @Column(name = "period_end", updatable = false)
     private LocalDate periodEnd;
 
-    /** Saisi à la main par l'équipe, sans compte apprenant ni formation du catalogue : jamais d'e-mail, pas de lien avec l'espace apprenant. */
+    /** Saisi à la main par l'équipe, sans compte apprenant ni formation du catalogue : pas de lien avec l'espace apprenant. */
     @Column(name = "manual_entry", nullable = false, updatable = false)
     private boolean manualEntry;
+
+    /** Adresse du destinataire d'un certificat saisi à la main (facultative). Un certificat de compte utilise l'e-mail du compte. */
+    @Column(name = "recipient_email")
+    private String recipientEmail;
+
+    /** Dernier envoi demandé par e-mail (null : jamais envoyé). */
+    @Column(name = "last_emailed_at")
+    private LocalDateTime lastEmailedAt;
 
     @Column(name = "includes_project", nullable = false, updatable = false)
     private boolean includesProject;
