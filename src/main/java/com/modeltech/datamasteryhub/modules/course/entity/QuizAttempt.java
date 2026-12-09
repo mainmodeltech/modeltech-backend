@@ -52,6 +52,14 @@ public class QuizAttempt extends BaseEntity {
     @Column(columnDefinition = "jsonb")
     private Map<String, String> answers;
 
+    /**
+     * Instantané de la correction (question → bonne réponse au moment du rendu), ou {@code null} pour une tentative
+     * antérieure à V56. Une clé présente = question notée dans cette tentative.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "correct_choices", columnDefinition = "jsonb")
+    private Map<String, String> correctChoices;
+
     @Column(name = "correct_count")
     private Integer correctCount;
 
