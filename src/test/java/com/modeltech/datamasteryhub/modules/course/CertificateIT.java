@@ -33,6 +33,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -723,6 +724,131 @@ class CertificateIT extends AbstractIntegrationTest {
 
         mockMvc.perform(put("/api/v1/admin/certificates/" + accountCertificate + "/email").with(staff("PEDAGOGY"))
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+    }
+
+    // ── Correction d'un certificat déjà délivré ─────
+
+    private static String updateBody(String name, String extra) {
+        return "{\"recipientName\":\"" + name + "\",\"formationTitle\":\"Power BI — Data Analyst\",\"durationLabel\":\"6 semaines, 48 h\""
+                + (extra.isEmpty() ? "" : "," + extra) + "}";
+    }
+
+    @Test
+    void update_correctsWhatIsPrinted_theSharedLinkAndNumberStayTheSame() throws Exception {
+        String publicId = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Fatou Sw", "\"periodStart\":\"2026-10-05\",\"periodEnd\":\"2026-11-13\",\"issuedOn\":\"2026-11-20\""))
+                ).andExpect(status().isCreated())).at("/data/publicId").asText();
+        LocalDateTime issuedBefore = certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow().getIssuedAt();
+
+        mockMvc.perform(put("/api/v1/admin/certificates/" + publicId).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"recipientName\":\"  Fatou   Sow \",\"formationTitle\":\"Power BI — Analyste de données\",\"durationLabel\":\"6 semaines\","
+                                + "\"periodStart\":\"2026-10-12\",\"periodEnd\":\"2026-11-20\",\"kind\":\"PARTICIPATION\",\"honors\":true,"
+                                + "\"skills\":[\"DAX\",\"  \"],\"trainerName\":\"Moussa Fall\",\"issuedOn\":\"2026-11-20\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.publicId").value(publicId))
+                .andExpect(jsonPath("$.data.status").value("VALID"))
+                .andExpect(jsonPath("$.data.learnerName").value("Fatou Sow"))
+                .andExpect(jsonPath("$.data.kind").value("PARTICIPATION"))
+                .andExpect(jsonPath("$.data.periodStart").value("2026-10-12"));
+
+        Certificate saved = certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow();
+        assertThat(saved.getFormationTitle()).isEqualTo("Power BI — Analyste de données");
+        assertThat(saved.getSkills()).containsExactly("DAX");
+        assertThat(saved.isHonors()).isTrue();
+        assertThat(saved.getTrainerName()).isEqualTo("Moussa Fall");
+        assertThat(saved.isManualEntry()).isTrue();
+        assertThat(saved.getIssuedAt()).as("même jour : l'heure d'origine est conservée").isEqualTo(issuedBefore);
+
+        // Le lien déjà partagé affiche la correction, et le PDF se regénère avec
+        mockMvc.perform(get("/api/v1/certificates/" + publicId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.recipientName").value("Fatou Sow"))
+                .andExpect(jsonPath("$.data.periodStart").value("2026-10-12"));
+        byte[] pdf = mockMvc.perform(get("/api/v1/certificates/" + publicId + "/pdf")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        assertThat(applicationEvents.stream(CertificateIssuedEvent.class)).as("une correction n'envoie rien d'elle-même").isEmpty();
+    }
+
+    @Test
+    void update_alsoCorrectsTheCertificateOfAnAccount_withoutBreakingItsLinks() throws Exception {
+        String publicId = issueAndGetId();
+        Certificate before = certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow();
+        assertThat(before.getLearner()).isNotNull();
+
+        mockMvc.perform(put("/api/v1/admin/certificates/" + publicId).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(updateBody("Awa Diop-Ndiaye", "")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.learnerName").value("Awa Diop-Ndiaye"))
+                .andExpect(jsonPath("$.data.manual").value(false));
+
+        Certificate after = certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow();
+        assertThat(after.getLearner().getId()).isEqualTo(before.getLearner().getId());
+        assertThat(after.getBootcamp().getId()).isEqualTo(before.getBootcamp().getId());
+        assertThat(after.getSignatoryName()).isEqualTo(before.getSignatoryName());
+        mockMvc.perform(get("/api/v1/certificates/" + publicId)).andExpect(jsonPath("$.data.recipientName").value("Awa Diop-Ndiaye"));
+    }
+
+    @Test
+    void update_isReservedToTheOverrideRight_andRefusedOnceRevoked() throws Exception {
+        String publicId = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                .content(manualBody("Fatou Sow", ""))).andExpect(status().isCreated())).at("/data/publicId").asText();
+        String url = "/api/v1/admin/certificates/" + publicId;
+        String body = updateBody("Fatou Diop", "");
+
+        mockMvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put(url).with(staff("TRAINER")).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        var manageOnly = TestAuth.withPermissions("manage-only@test.local", Permission.CERTIFICATES_MANAGE, Permission.CERTIFICATES_VIEW);
+        mockMvc.perform(put(url).with(manageOnly).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        assertThat(certificateRepository.findByPublicIdAndIsDeletedFalse(publicId).orElseThrow().getRecipientName()).isEqualTo("Fatou Sow");
+
+        mockMvc.perform(post(url + "/revoke").with(staff("ADMIN")).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Erreur de saisie\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(url).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+        mockMvc.perform(put("/api/v1/admin/certificates/MT-2026-XXX-00000-AAAA").with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void update_refusesImpossibleInput_andACorrectionThatWouldDuplicateAnotherCertificate() throws Exception {
+        String first = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                .content(manualBody("Fatou Sow", ""))).andExpect(status().isCreated())).at("/data/publicId").asText();
+        json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                .content(manualBody("Awa Ba", ""))).andExpect(status().isCreated()));
+        String url = "/api/v1/admin/certificates/" + first;
+
+        for (String bad : new String[]{
+                updateBody("   ", ""),                                                                             // nom vide
+                updateBody("Fatou Sow", "\"periodStart\":\"2026-10-05\""),                                    // période à moitié
+                updateBody("Fatou Sow", "\"periodStart\":\"2026-11-05\",\"periodEnd\":\"2026-10-05\""),   // fin avant début
+                updateBody("Фатоу", ""),                                                                          // lettres que le PDF ne sait pas dessiner
+                updateBody("Fatou Sow", "\"kind\":\"AUTRE\""),
+                updateBody("Fatou Sow", "\"issuedOn\":\"2999-01-01\"")}) {
+            mockMvc.perform(put(url).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(bad)).andExpect(status().isBadRequest());
+        }
+        // Devenir identique à un autre certificat valide : refusé ; se renvoyer soi-même à l'identique : accepté
+        mockMvc.perform(put(url).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(updateBody("awa ba", ""))).andExpect(status().isConflict());
+        mockMvc.perform(put(url).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON).content(updateBody("Fatou Sow", ""))).andExpect(status().isOk());
+        assertThat(certificateRepository.findByPublicIdAndIsDeletedFalse(first).orElseThrow().getRecipientName()).isEqualTo("Fatou Sow");
+    }
+
+    @Test
+    void update_canResendTheCorrectedCertificate_onlyWhenThereIsAnAddress() throws Exception {
+        String noAddress = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                .content(manualBody("Fatou Sow", ""))).andExpect(status().isCreated())).at("/data/publicId").asText();
+        mockMvc.perform(put("/api/v1/admin/certificates/" + noAddress).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("Fatou Diop", "\"resend\":true"))).andExpect(status().isBadRequest());
+        assertThat(certificateRepository.findByPublicIdAndIsDeletedFalse(noAddress).orElseThrow().getRecipientName())
+                .as("refusé en bloc : rien n'est modifié").isEqualTo("Fatou Sow");
+
+        String publicId = json(mockMvc.perform(post(MANUAL).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                        .content(manualBody("Francelin Kouassi", "\"email\":\"francelin@example.com\",\"sendEmail\":false")))
+                .andExpect(status().isCreated())).at("/data/publicId").asText();
+        mockMvc.perform(put("/api/v1/admin/certificates/" + publicId).with(staff("PEDAGOGY")).contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("Francelin Kouassi-Yao", "\"resend\":true"))).andExpect(status().isOk());
+        assertThat(applicationEvents.stream(CertificateIssuedEvent.class).map(CertificateIssuedEvent::publicId)).contains(publicId);
+        certificateService.notifyIssued(publicId);
+        assertThat(lastNotice().to()).isEqualTo("francelin@example.com");
     }
 
     @Test

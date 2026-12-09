@@ -97,6 +97,15 @@ public class AdminCertificateController {
         return ResponseEntity.ok(ApiResponse.ok("E-mail envoyé", null));
     }
 
+    /** Corrige les informations imprimées d'un certificat déjà délivré (droit de dérogation) ; le lien de vérification ne change pas. */
+    @PutMapping("/certificates/{publicId}")
+    public ResponseEntity<ApiResponse<CertificatePayloads.AdminCertificate>> update(
+            @PathVariable String publicId, @Valid @RequestBody CertificatePayloads.UpdateRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok("Certificat corrigé",
+                certificateService.update(publicId, request, authentication.getName())));
+    }
+
     /** Ajoute ou corrige l'adresse d'un certificat saisi à la main (réservé au droit de dérogation, comme la saisie). */
     @PutMapping("/certificates/{publicId}/email")
     public ResponseEntity<ApiResponse<CertificatePayloads.AdminCertificate>> setEmail(

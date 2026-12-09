@@ -82,6 +82,13 @@ public final class CertificatePayloads {
         private String kind;
         private LocalDate periodStart;
         private LocalDate periodEnd;
+        /** Ce qui est imprimé, pour préremplir la correction. */
+        private String durationLabel;
+        private List<String> skills;
+        private boolean includesProject;
+        private boolean honors;
+        private String description;
+        private String trainerName;
         /** Lien « Ajouter à mon profil LinkedIn » : l'équipe le partage avec la personne certifiée. */
         private String linkedInUrl;
         private LocalDateTime issuedAt;
@@ -170,6 +177,52 @@ public final class CertificatePayloads {
         public void setEmail(String email) {
             this.email = email == null ? null : email.trim();
         }
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @Schema(description = "Corriger les informations imprimées d'un certificat déjà délivré ; le numéro et le lien de vérification ne changent pas")
+    public static class UpdateRequest {
+        @NotBlank(message = "Le nom complet est obligatoire")
+        @Size(max = 255, message = "Le nom est trop long (255 caractères au plus)")
+        private String recipientName;
+
+        @NotBlank(message = "La formation est obligatoire")
+        @Size(max = 255, message = "L'intitulé de la formation est trop long (255 caractères au plus)")
+        private String formationTitle;
+
+        @Size(max = 100, message = "La durée est trop longue (100 caractères au plus)")
+        private String durationLabel;
+
+        @Schema(description = "Début de la formation (à fournir avec la fin)")
+        private LocalDate periodStart;
+
+        @Schema(description = "Fin de la formation (à fournir avec le début)")
+        private LocalDate periodEnd;
+
+        @Size(max = 6, message = "6 compétences au plus")
+        private List<@Size(max = 100, message = "Une compétence est trop longue (100 caractères au plus)") String> skills;
+
+        private Boolean includesProject;
+
+        @jakarta.validation.constraints.Pattern(regexp = "REUSSITE|PARTICIPATION|COACHING",
+                message = "Le type doit être REUSSITE, PARTICIPATION ou COACHING")
+        private String kind;
+
+        @Size(max = 400, message = "Le texte libre est trop long (400 caractères au plus)")
+        private String description;
+
+        private Boolean honors;
+
+        @Size(max = 255, message = "Le nom du formateur est trop long (255 caractères au plus)")
+        private String trainerName;
+
+        @PastOrPresent(message = "La date de délivrance ne peut pas être dans le futur")
+        @Schema(description = "Date imprimée sur le certificat ; inchangée si absente")
+        private LocalDate issuedOn;
+
+        @Schema(description = "Renvoyer par e-mail le certificat corrigé à l'adresse du destinataire (400 s'il n'en a pas)")
+        private Boolean resend;
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor

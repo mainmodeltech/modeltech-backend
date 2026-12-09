@@ -33,6 +33,12 @@ public interface CertificateService {
      */
     CertificatePayloads.AdminCertificate issueManual(CertificatePayloads.ManualIssueRequest request, String actorEmail);
 
+    /**
+     * Corrige les informations imprimées d'un certificat (nom, formation, période, type…) : le PDF, la page de vérification et l'image
+     * de partage affichent aussitôt la correction, le numéro et le lien restent ceux déjà partagés. 409 si le certificat est révoqué.
+     */
+    CertificatePayloads.AdminCertificate update(String publicId, CertificatePayloads.UpdateRequest request, String actorEmail);
+
     /** Ajoute ou corrige l'adresse d'un certificat saisi à la main, et l'envoie tout de suite si demandé. */
     CertificatePayloads.AdminCertificate setRecipientEmail(String publicId, CertificatePayloads.RecipientEmailRequest request, String actorEmail);
 
