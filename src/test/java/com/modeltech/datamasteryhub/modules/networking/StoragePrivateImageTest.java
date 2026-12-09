@@ -1,6 +1,6 @@
 package com.modeltech.datamasteryhub.modules.networking;
 
-import com.modeltech.datamasteryhub.config.MinioProperties;
+import com.modeltech.datamasteryhub.config.StorageProperties;
 import com.modeltech.datamasteryhub.exception.StorageException;
 import com.modeltech.datamasteryhub.modules.networking.service.StorageService;
 import com.modeltech.datamasteryhub.modules.networking.service.impl.StorageServiceImpl;
@@ -29,7 +29,7 @@ class StoragePrivateImageTest {
     @BeforeEach
     void setUp() {
         minio = mock(MinioClient.class);
-        MinioProperties props = new MinioProperties();
+        StorageProperties props = new StorageProperties();
         props.setEndpoint("http://minio:9000");
         props.setAccessKey("k");
         props.setSecretKey("s");
