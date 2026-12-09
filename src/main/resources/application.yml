@@ -153,13 +153,20 @@ app:
     email:
       to: ${NOTIFICATION_EMAIL_TO:business.modeltech@gmail.com}
 
-# MinIO
-minio:
-  endpoint: ${MINIO_ENDPOINT:http://minio:9000}     # réseau interne Docker
-  public-url: ${MINIO_PUBLIC_URL:http://localhost:9000} # accessible depuis le browser
-  access-key: ${MINIO_ROOT_USER}
-  secret-key: ${MINIO_ROOT_PASSWORD}
-  bucket: ${MINIO_BUCKET:media}
+# Stockage de fichiers, compatible S3 (MinIO, RustFS, Cloudflare R2).
+# Les variables MINIO_* gardent leur nom pour ne rien casser ; STORAGE_* (réglages nouveaux) prennent le pas quand elles existent.
+# Un seul bucket (MinIO) : ne définir ni STORAGE_PRIVATE_BUCKET ni le reste. Cloudflare R2 : voir docs/ops/stockage-r2.md.
+storage:
+  endpoint: ${STORAGE_ENDPOINT:${MINIO_ENDPOINT:http://minio:9000}}          # réseau interne Docker (MinIO) ou https://<compte>.r2.cloudflarestorage.com (R2)
+  public-url: ${STORAGE_PUBLIC_URL:${MINIO_PUBLIC_URL:http://localhost:9000}}  # accessible depuis le navigateur
+  access-key: ${STORAGE_ACCESS_KEY:${MINIO_ROOT_USER:}}
+  secret-key: ${STORAGE_SECRET_KEY:${MINIO_ROOT_PASSWORD:}}
+  bucket: ${STORAGE_BUCKET:${MINIO_BUCKET:media}}                            # bucket des fichiers publics (et de tous, en mode un seul bucket)
+  private-bucket: ${STORAGE_PRIVATE_BUCKET:}                                 # vide = même bucket ; R2 : bucket privé (justificatifs, rendus)
+  region: ${STORAGE_REGION:}                                                 # vide = découverte automatique ; R2 : auto
+  presign-endpoint: ${STORAGE_PRESIGN_ENDPOINT:}                             # vide = public-url ; R2 : adresse S3 du compte
+  public-url-includes-bucket: ${STORAGE_PUBLIC_URL_INCLUDES_BUCKET:true}     # R2 (domaine dédié au bucket) : false
+  bootstrap-buckets: ${STORAGE_BOOTSTRAP_BUCKETS:true}                       # R2 : false (buckets créés dans le tableau de bord)
 
 # Swagger
 springdoc:

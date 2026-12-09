@@ -1,14 +1,12 @@
 package com.modeltech.datamasteryhub.modules.networking.service.impl;
 
-import com.modeltech.datamasteryhub.config.MinioProperties;
+import com.modeltech.datamasteryhub.config.StorageProperties;
 import com.modeltech.datamasteryhub.exception.StorageException;
 import com.modeltech.datamasteryhub.modules.networking.service.StorageService;
 import io.minio.*;
 import io.minio.http.Method;
-import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -16,25 +14,22 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Abstraction MinIO pour upload et suppression de fichiers.
+ * Abstraction du stockage S3 (MinIO, RustFS, Cloudflare R2) pour l'envoi, la lecture par lien signé et la suppression.
  *
- * Nommage des objets : {folder}/{uuid}.{extension}
- * Ex: "alumni/a3c7f.jpg", "projects/screenshots/b9d2e.png"
+ * <p>Nommage des objets : {folder}/{uuid}.{extension}
+ * Ex: "alumni/a3c7f.jpg", "projects/screenshots/b9d2e.png".
+ *
+ * <p><b>Le dossier de la clé décide du bucket</b> ({@link StorageProperties#bucketFor}) : les images du site (dossiers publics)
+ * vont dans le bucket public, tout le reste (justificatifs, rendus d'apprenants) dans le bucket privé. Les opérations
+ * {@code delete} et {@code presignedGetUrl} retrouvent donc le bon bucket à partir de la seule clé enregistrée en base.
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
-
 public class StorageServiceImpl implements StorageService {
 
     private final MinioClient minioClient;
-    private final MinioProperties minioProperties;
-
-    @Value("${minio.bucket}")
-    private String bucket;
-
-    @Value("${minio.endpoint}")
-    private String endpoint;
+    private final StorageProperties props;
 
     // ── Upload ────────────────────────────────────────────────────────────────
 
@@ -48,11 +43,16 @@ public class StorageServiceImpl implements StorageService {
     public UploadResult upload(MultipartFile file, String folder) {
         String extension = validatedImageExtension(file);   // taille, signature réelle du fichier ; l'extension vient du contenu
         String objectKey = folder + "/" + UUID.randomUUID() + "." + extension;
+        if (!props.isPublicKey(objectKey)) {
+            // Une URL publique ne serait pas lisible : c'est une erreur de programmation, pas de l'utilisateur.
+            log.error("Envoi public refusé : le dossier « {} » n'est pas un dossier public ({})", folder, props.getPublicPrefixes());
+            throw new StorageException("Impossible d'uploader le fichier : dossier non public.");
+        }
 
         try {
             minioClient.putObject(
                     PutObjectArgs.builder()
-                            .bucket(minioProperties.getBucket())
+                            .bucket(props.bucketFor(objectKey))
                             .object(objectKey)
                             .stream(file.getInputStream(), file.getSize(), -1)
                             .contentType(contentTypeOf(extension))
@@ -89,7 +89,7 @@ public class StorageServiceImpl implements StorageService {
         try {
             minioClient.putObject(
                     PutObjectArgs.builder()
-                            .bucket(minioProperties.getBucket())
+                            .bucket(privateBucketFor(objectKey))
                             .object(objectKey)
                             .stream(file.getInputStream(), file.getSize(), -1)
                             .contentType("application/octet-stream")
@@ -126,7 +126,7 @@ public class StorageServiceImpl implements StorageService {
         try {
             minioClient.putObject(
                     PutObjectArgs.builder()
-                            .bucket(minioProperties.getBucket())
+                            .bucket(privateBucketFor(objectKey))
                             .object(objectKey)
                             .stream(file.getInputStream(), file.getSize(), -1)
                             .contentType("application/octet-stream")
@@ -160,12 +160,13 @@ public class StorageServiceImpl implements StorageService {
         if (s == null) {
             synchronized (this) {
                 if (signer == null) {
-                    // Le lien est signé pour l'adresse publique de MinIO (celle que voit le navigateur).
-                    // La région est fixée pour éviter tout appel réseau au moment de signer.
+                    // Le lien est signé pour l'adresse que voit le navigateur : l'adresse publique (MinIO derrière
+                    // son domaine) ou, sur R2, l'adresse S3 du compte (storage.presign-endpoint), la seule sur
+                    // laquelle les liens signés fonctionnent. La région est fixée : aucun appel réseau pour signer.
                     signer = MinioClient.builder()
-                            .endpoint(minioProperties.getEffectivePublicUrl())
-                            .credentials(minioProperties.getAccessKey(), minioProperties.getSecretKey())
-                            .region("us-east-1")
+                            .endpoint(props.getEffectivePresignEndpoint())
+                            .credentials(props.getAccessKey(), props.getSecretKey())
+                            .region(props.getEffectiveRegion())
                             .build();
                 }
                 s = signer;
@@ -179,7 +180,7 @@ public class StorageServiceImpl implements StorageService {
         try {
             return signer().getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
                     .method(Method.GET)
-                    .bucket(minioProperties.getBucket())
+                    .bucket(props.bucketFor(objectKey))
                     .object(objectKey)
                     .expiry(validMinutes, TimeUnit.MINUTES)
                     .build());
@@ -200,7 +201,7 @@ public class StorageServiceImpl implements StorageService {
         try {
             minioClient.removeObject(
                     RemoveObjectArgs.builder()
-                            .bucket(minioProperties.getBucket())
+                            .bucket(props.bucketFor(objectKey))
                             .object(objectKey)
                             .build()
             );
@@ -278,10 +279,25 @@ public class StorageServiceImpl implements StorageService {
         return filename.substring(filename.lastIndexOf('.') + 1).toLowerCase();
     }
 
+    /**
+     * Bucket d'un fichier destiné à rester privé. Un dossier public ici serait une erreur de programmation :
+     * le fichier deviendrait lisible par tous (bucket public) alors que l'appelant attend un lien signé.
+     */
+    private String privateBucketFor(String objectKey) {
+        if (props.isPublicKey(objectKey)) {
+            log.error("Envoi privé refusé : la clé « {} » est dans un dossier public", objectKey);
+            throw new StorageException("Impossible d'uploader le fichier : dossier public.");
+        }
+        return props.bucketFor(objectKey);
+    }
+
     private String buildPublicUrl(String objectKey) {
-        // Utilise publicUrl (accessible browser) et non endpoint (réseau interne Docker)
-        String base = minioProperties.getEffectivePublicUrl().replaceAll("/+$", "");
-        return base + "/" + minioProperties.getBucket() + "/" + objectKey;
+        // Utilise publicUrl (accessible browser) et non endpoint (réseau interne Docker).
+        // MinIO (accès par chemin) : <public>/<bucket>/<clé> ; R2 (domaine dédié au bucket) : <public>/<clé>.
+        String base = props.getEffectivePublicUrl().replaceAll("/+$", "");
+        return props.isPublicUrlIncludesBucket()
+                ? base + "/" + props.getBucket() + "/" + objectKey
+                : base + "/" + objectKey;
     }
 
 }

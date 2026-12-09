@@ -50,7 +50,7 @@ cible la précédente tant qu'elle n'est pas fusionnée, puis `develop`.
 | `NOTIFICATION_EMAIL_TO`, `SLACK_WEBHOOK_URL`, `SLACK_BOOTCAMP_SUBSCRIPTION_WEBHOOK_URL` | selon besoin | Notifications internes |
 | `RECAPTCHA_SECRET_KEY` | oui | Désormais **appliqué** à l'inscription (403 si échec) ; le front doit envoyer `recaptchaToken` |
 | `CORS_ALLOWED_ORIGINS` | oui (prod) | Origines du front |
-| `MINIO_ENDPOINT`, `MINIO_PUBLIC_URL`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_BUCKET` | oui | Stockage (logos, photos, captures de paiement, rendus de projet) |
+| `MINIO_ENDPOINT`, `MINIO_PUBLIC_URL`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_BUCKET` | oui | Stockage (logos, photos, captures de paiement, rendus de projet). Cloudflare R2 : variables `STORAGE_*` optionnelles, voir [`ops/stockage-r2.md`](ops/stockage-r2.md) |
 | `APP_TIMEZONE` | non | Défaut `Africa/Dakar` (dates des lives, accès aux cours) |
 | `APP_RATE_LIMIT_LOGIN_PER_HOUR`, `APP_RATE_LIMIT_FORMS_PER_HOUR` | non | Défauts 30 et 10 par heure et par IP (dernier saut de `X-Forwarded-For`) |
 | `APP_INVOICE_SELLER_NAME`, `_ADDRESS`, `_PHONE`, `_EMAIL`, `_WEBSITE`, `_TAX_ID` (NINEA), `_REGISTER_NUMBER` (RCCM), `_PAYMENT_DETAILS`, `_FOOTER`, `APP_INVOICE_VAT_PERCENT` | recommandées | Mentions légales imprimées sur les factures (vides = non imprimées) |
@@ -82,7 +82,7 @@ statuts ; les ramener d'abord à `PENDING` / `CANCELLED`. Le plus sûr reste la 
 - Le journal d'e-mails ne contient jamais le corps des messages (certains portent un lien de mot de passe).
 - Les rendus de projet sont stockés sous une clé aléatoire ; seul un lien signé de 15 minutes permet de les télécharger. Les captures de paiement sont également privées (lien signé de 15 minutes pour le personnel) ; seules les images publiques (alumni, partenaires, visuels de projets) sont lisibles anonymement.
 - La limitation de débit est en mémoire (une instance). À remplacer par un stockage partagé si le backend est répliqué.
-- `docker-compose` de staging / production : l'image MinIO `minio/minio` n'est plus tirable depuis Docker Hub ; épingler une image disponible avant le prochain déploiement.
+- `docker-compose` de staging / production : l'image MinIO `minio/minio` n'est plus tirable depuis Docker Hub ; épingler une image disponible avant le prochain déploiement, ou passer sur Cloudflare R2 ([`ops/stockage-r2.md`](ops/stockage-r2.md)).
 
 ### E-mails : un seul circuit, une seule charte
 
