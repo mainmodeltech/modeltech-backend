@@ -179,12 +179,7 @@ public class CertificateServiceImpl implements CertificateService {
 
         LocalDate start = request.getPeriodStart();
         LocalDate end = request.getPeriodEnd();
-        if ((start == null) != (end == null)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indiquez le début et la fin de la période, ou aucune des deux.");
-        }
-        if (start != null && end.isBefore(start)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fin de la période ne peut pas précéder son début.");
-        }
+        checkPeriod(start, end);
 
         // Garde-fou contre le double envoi : le même nom, la même formation et la même période ne se délivrent qu'une fois
         certificateRepository.findAllByManualEntryTrueAndRecipientNameIgnoreCaseAndFormationTitleIgnoreCaseAndStatusAndIsDeletedFalse(
@@ -349,6 +344,91 @@ public class CertificateServiceImpl implements CertificateService {
         audit.record(AuditAction.CERTIFICATE_EMAILED, "Certificate", publicId,
                 "Certificat " + publicId + " de " + c.getRecipientName() + " envoyé par e-mail à " + to + " par " + actorEmail);
         log.info("Certificat {} envoyé à {} par {}", publicId, to, actorEmail);
+    }
+
+    @Override
+    @Transactional
+    public CertificatePayloads.AdminCertificate update(String publicId, CertificatePayloads.UpdateRequest request, String actorEmail) {
+        Certificate c = requireByPublicId(publicId);
+        if (Certificate.REVOKED.equals(c.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce certificat est révoqué : il ne peut plus être modifié.");
+        }
+        String name = printable(request.getRecipientName(), "Le nom");
+        String title = printable(request.getFormationTitle(), "La formation");
+        String duration = optionalPrintable(request.getDurationLabel(), "La durée");
+        String trainer = optionalPrintable(request.getTrainerName(), "Le nom du formateur");
+        String description = optionalPrintable(request.getDescription(), "Le texte libre");
+        List<String> skills = request.getSkills() == null ? List.of()
+                : request.getSkills().stream().filter(sk -> sk != null && !sk.isBlank()).map(sk -> printable(sk, "Une compétence")).limit(6).toList();
+        LocalDate start = request.getPeriodStart();
+        LocalDate end = request.getPeriodEnd();
+        checkPeriod(start, end);
+        String kind = request.getKind() == null ? c.getKind() : CertificatePdfGenerator.Kind.of(request.getKind()).name();
+        boolean honors = request.getHonors() == null ? c.isHonors() : request.getHonors();
+        boolean project = request.getIncludesProject() == null ? c.isIncludesProject() : request.getIncludesProject();
+
+        String email = recipientAddress(c);
+        if (Boolean.TRUE.equals(request.getResend()) && email == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Ce certificat n'a pas d'adresse e-mail : ajoutez-en une avant de le renvoyer.");
+        }
+
+        // Même garde-fou que la saisie : la correction ne doit pas créer un doublon d'un autre certificat valide
+        if (c.isManualEntry()) {
+            certificateRepository.findAllByManualEntryTrueAndRecipientNameIgnoreCaseAndFormationTitleIgnoreCaseAndStatusAndIsDeletedFalse(
+                            name, title, Certificate.VALID).stream()
+                    .filter(other -> !other.getId().equals(c.getId()))
+                    .filter(other -> Objects.equals(other.getPeriodStart(), start) && Objects.equals(other.getPeriodEnd(), end))
+                    .findFirst().ifPresent(other -> {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT, "Un autre certificat identique existe déjà (" + other.getPublicId()
+                                + "). Révoquez-le d'abord si vous voulez les fusionner.");
+                    });
+        }
+
+        // La date ne change que si elle est modifiée : sinon l'heure d'origine est conservée
+        LocalDateTime issuedAt = request.getIssuedOn() == null || request.getIssuedOn().equals(c.getIssuedAt().toLocalDate())
+                ? c.getIssuedAt() : request.getIssuedOn().atTime(12, 0);
+
+        Map<String, Object> changes = new LinkedHashMap<>();
+        trackChange(changes, "nom", c.getRecipientName(), name);
+        trackChange(changes, "formation", c.getFormationTitle(), title);
+        trackChange(changes, "durée", c.getDurationLabel(), duration);
+        trackChange(changes, "période", c.getPeriodStart() == null ? null : c.getPeriodStart() + " → " + c.getPeriodEnd(),
+                start == null ? null : start + " → " + end);
+        trackChange(changes, "compétences", c.getSkills() == null ? "" : String.join(" ; ", c.getSkills()), String.join(" ; ", skills));
+        trackChange(changes, "type", c.getKind(), kind);
+        trackChange(changes, "texte libre", c.getDescription(), description);
+        trackChange(changes, "honneurs", c.isHonors(), honors);
+        trackChange(changes, "projet final", c.isIncludesProject(), project);
+        trackChange(changes, "formateur", c.getTrainerName(), trainer);
+        trackChange(changes, "date de délivrance", c.getIssuedAt().toLocalDate(), issuedAt.toLocalDate());
+        boolean resend = Boolean.TRUE.equals(request.getResend());
+        if (changes.isEmpty() && !resend) {
+            return toAdmin(c);   // rien à corriger : ni écriture, ni trace dans le journal
+        }
+
+        c.setRecipientName(name);
+        c.setFormationTitle(title);
+        c.setDurationLabel(duration);
+        c.setPeriodStart(start);
+        c.setPeriodEnd(end);
+        c.setSkills(skills);
+        c.setKind(kind);
+        c.setDescription(description);
+        c.setHonors(honors);
+        c.setIncludesProject(project);
+        c.setTrainerName(trainer);
+        c.setIssuedAt(issuedAt);
+        Certificate saved = certificateRepository.save(c);
+
+        log.info("Certificat {} corrigé par {} : {}", publicId, actorEmail, changes.keySet());
+        Map<String, Object> details = new LinkedHashMap<>(changes);
+        if (resend) details.put("e-mail", "certificat corrigé renvoyé à " + email);
+        audit.record(AuditAction.CERTIFICATE_UPDATED, "Certificate", publicId,
+                "Certificat " + publicId + " corrigé par " + actorEmail + (changes.isEmpty() ? " (renvoi seul)" : " : " + String.join(", ", changes.keySet())),
+                details, null);
+        if (resend) events.publishEvent(new CertificateIssuedEvent(publicId));   // e-mail envoyé après validation de la transaction
+        return toAdmin(saved);
     }
 
     @Override
@@ -579,6 +659,20 @@ public class CertificateServiceImpl implements CertificateService {
         return initials.length() >= 2 ? initials : "FOR";
     }
 
+    private static void checkPeriod(LocalDate start, LocalDate end) {
+        if ((start == null) != (end == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indiquez le début et la fin de la période, ou aucune des deux.");
+        }
+        if (start != null && end.isBefore(start)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fin de la période ne peut pas précéder son début.");
+        }
+    }
+
+    /** Ajoute au journal « avant → après » quand la valeur change. */
+    private static void trackChange(Map<String, Object> changes, String label, Object before, Object after) {
+        if (!Objects.equals(before, after)) changes.put(label, (before == null ? "(vide)" : before) + " → " + (after == null ? "(vide)" : after));
+    }
+
     /** Texte imprimé dans le PDF : nettoyé des espaces en trop et limité aux caractères que la police du certificat sait dessiner. */
     private static String printable(String value, String label) {
         String text = value == null ? "" : value.trim().replaceAll("\\s+", " ");
@@ -608,6 +702,12 @@ public class CertificateServiceImpl implements CertificateService {
                 .kind(c.getKind())
                 .periodStart(c.getPeriodStart())
                 .periodEnd(c.getPeriodEnd())
+                .durationLabel(c.getDurationLabel())
+                .skills(c.getSkills() == null ? List.of() : c.getSkills())
+                .includesProject(c.isIncludesProject())
+                .honors(c.isHonors())
+                .description(c.getDescription())
+                .trainerName(c.getTrainerName())
                 .linkedInUrl(c.isValid() ? linkedInUrl(c) : null)
                 .formationTitle(c.getFormationTitle())
                 .sessionId(c.getSession() != null ? c.getSession().getId() : null)

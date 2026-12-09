@@ -109,6 +109,7 @@ public final class AdminAccessRules {
         rule(null, "/api/v1/admin/sessions/**", SESSIONS_TRACK);
         rule(GET, "/api/v1/admin/questions", SESSIONS_VIEW);                              // boîte de réception (portée : voir MessagingService.inbox)
         rule(POST, "/api/v1/admin/certificates/manual", CERTIFICATES_OVERRIDE);            // sans apprenant ni condition : même droit qu'une dérogation
+        rule(PUT, "/api/v1/admin/certificates/*", CERTIFICATES_OVERRIDE);                 // corriger ce qui est imprimé : même droit que la saisie manuelle
         rule(PUT, "/api/v1/admin/certificates/*/email", CERTIFICATES_OVERRIDE);            // l'adresse d'un certificat saisi à la main se règle avec le même droit que sa saisie
         rule(GET, "/api/v1/admin/certificates/**", CERTIFICATES_VIEW);
         rule(null, "/api/v1/admin/certificates/**", CERTIFICATES_MANAGE);

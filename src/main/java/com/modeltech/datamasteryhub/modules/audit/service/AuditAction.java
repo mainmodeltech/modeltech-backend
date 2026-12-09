@@ -35,6 +35,7 @@ public enum AuditAction {
     CERTIFICATE_ISSUED("Pédagogie", "Certificat délivré"),
     CERTIFICATE_VALIDATED("Pédagogie", "Certificat validé et envoyé"),
     CERTIFICATE_REVOKED("Pédagogie", "Certificat révoqué"),
+    CERTIFICATE_UPDATED("Pédagogie", "Certificat corrigé"),
     CERTIFICATE_EMAILED("Pédagogie", "Certificat envoyé par e-mail"),
     CERTIFICATE_EMAIL_SET("Pédagogie", "Adresse e-mail d'un certificat ajoutée ou modifiée"),
     QUIZ_ATTEMPTS_GRANTED("Pédagogie", "Tentatives de quiz accordées"),

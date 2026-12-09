@@ -17,8 +17,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Certificat de réussite. Les informations imprimées sont figées à la délivrance : le PDF est
- * regénéré à la demande à partir de cette photographie, il ne change donc pas si la formation est renommée.
+ * Certificat de réussite. Les informations imprimées sont une photographie prise à la délivrance : le PDF est
+ * regénéré à la demande à partir d'elle, il ne change donc pas si la formation est renommée. L'équipe peut toutefois
+ * corriger ces informations (droit de dérogation) : le numéro et le lien de vérification restent les mêmes, le PDF suivant
+ * affiche la correction.
  */
 @Entity
 @Table(name = "certificates")
@@ -52,24 +54,24 @@ public class Certificate extends BaseEntity {
     @JoinColumn(name = "session_id", updatable = false)
     private BootcampSession session;
 
-    @Column(name = "recipient_name", nullable = false, updatable = false)
+    @Column(name = "recipient_name", nullable = false)
     private String recipientName;
 
-    @Column(name = "formation_title", nullable = false, updatable = false)
+    @Column(name = "formation_title", nullable = false)
     private String formationTitle;
 
-    @Column(name = "duration_label", length = 100, updatable = false)
+    @Column(name = "duration_label", length = 100)
     private String durationLabel;
 
     @JdbcTypeCode(SqlTypes.ARRAY)
-    @Column(columnDefinition = "text[]", updatable = false)
+    @Column(columnDefinition = "text[]")
     private List<String> skills;
 
     /** Début de la formation, imprimé sur le certificat (avec la fin : les deux ou aucune). */
-    @Column(name = "period_start", updatable = false)
+    @Column(name = "period_start")
     private LocalDate periodStart;
 
-    @Column(name = "period_end", updatable = false)
+    @Column(name = "period_end")
     private LocalDate periodEnd;
 
     /** Saisi à la main par l'équipe, sans compte apprenant ni formation du catalogue : pas de lien avec l'espace apprenant. */
@@ -84,19 +86,19 @@ public class Certificate extends BaseEntity {
     @Column(name = "last_emailed_at")
     private LocalDateTime lastEmailedAt;
 
-    @Column(name = "includes_project", nullable = false, updatable = false)
+    @Column(name = "includes_project", nullable = false)
     private boolean includesProject;
 
     /** Nature du document (REUSSITE, PARTICIPATION, COACHING) : fixe le titre et la phrase imprimés. */
-    @Column(name = "kind", nullable = false, length = 20, updatable = false)
+    @Column(name = "kind", nullable = false, length = 20)
     private String kind = "REUSSITE";
 
     /** Texte libre qui remplace la phrase automatique du certificat (facultatif). */
-    @Column(name = "description", length = 400, updatable = false)
+    @Column(name = "description", length = 400)
     private String description;
 
     /** Phrase d'introduction « avec honneurs et félicitations ». */
-    @Column(name = "honors", nullable = false, updatable = false)
+    @Column(name = "honors", nullable = false)
     private boolean honors;
 
     @Column(name = "signatory_name", nullable = false, updatable = false)
@@ -105,7 +107,7 @@ public class Certificate extends BaseEntity {
     @Column(name = "signatory_title", nullable = false, updatable = false)
     private String signatoryTitle;
 
-    @Column(name = "trainer_name", updatable = false)
+    @Column(name = "trainer_name")
     private String trainerName;
 
     /** Date de délivrance : celle de la validation par l'équipe (ou de la délivrance manuelle). */
