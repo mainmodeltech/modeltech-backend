@@ -20,4 +20,12 @@ public interface QuizChoiceRepository extends SoftDeleteRepository<QuizChoice, U
             ORDER BY c.position
             """)
     List<QuizChoice> findAllByQuestionIds(@Param("questionIds") Collection<UUID> questionIds);
+
+    /** Comme {@link #findAllByQuestionIds} mais y compris les choix supprimés : relire l'historique d'une tentative. */
+    @Query("""
+            SELECT c FROM QuizChoice c
+            WHERE c.question.id IN :questionIds
+            ORDER BY c.position
+            """)
+    List<QuizChoice> findAllByQuestionIdsIncludingDeleted(@Param("questionIds") Collection<UUID> questionIds);
 }

@@ -164,6 +164,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
 
         Map<String, String> given = submission.getAnswers() == null ? Map.of() : submission.getAnswers();
         Map<String, String> kept = new LinkedHashMap<>();
+        Map<String, String> snapshot = new LinkedHashMap<>();   // question → bonne réponse à cet instant (voir V56)
         List<EvaluationPayloads.QuizReviewItem> review = new ArrayList<>();
         int correctCount = 0;
         for (UUID id : graded) {
@@ -172,6 +173,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
             String chosen = given.get(id.toString());
             boolean validChoice = chosen != null && options.stream().anyMatch(c -> c.getId().toString().equals(chosen));
             if (validChoice) kept.put(id.toString(), chosen);
+            snapshot.put(id.toString(), right != null ? right.getId().toString() : null);
             if (validChoice && right != null && right.getId().toString().equals(chosen)) correctCount++;
             review.add(EvaluationPayloads.QuizReviewItem.builder()
                     .questionId(id.toString())
@@ -184,6 +186,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         int score = (int) Math.round(correctCount * 100.0 / graded.size());
         boolean passed = score >= lesson.getQuizPassThreshold();
         attempt.setAnswers(kept);
+        attempt.setCorrectChoices(snapshot);
         attempt.setSubmittedAt(LocalDateTime.now());
         attempt.setCorrectCount(correctCount);
         attempt.setScore(score);
