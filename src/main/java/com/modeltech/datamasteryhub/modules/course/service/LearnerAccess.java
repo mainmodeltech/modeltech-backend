@@ -93,13 +93,14 @@ public class LearnerAccess {
 
         Set<UUID> completed = progressRepository.findAllByLearnerIdAndIsDeletedFalse(learner.getId()).stream()
                 .filter(LessonProgress::isCompleted).map(p -> p.getLesson().getId()).collect(Collectors.toSet());
-        Map<UUID, List<CourseLesson>> byModule = lessonRepository.findAllTrackedByBootcampIds(List.of(bootcamp.getId())).stream()
+        Map<UUID, List<CourseLesson>> byModule = lessonRepository.findAllByBootcampIds(List.of(bootcamp.getId())).stream()
                 .filter(l -> l.getStatus() != LessonStatus.DRAFT)
                 .collect(Collectors.groupingBy(l -> l.getModule().getId(), LinkedHashMap::new, Collectors.toList()));
 
         for (Map.Entry<UUID, List<CourseLesson>> module : byModule.entrySet()) {
             if (module.getKey().equals(target.getModule().getId())) return false;
-            if (!module.getValue().stream().allMatch(l -> completed.contains(l.getId()))) return true;
+            // Un travail facultatif ne bloque jamais ; mais son module existe dans l'ordre du programme (il peut n'avoir que ça)
+            if (!module.getValue().stream().filter(CourseLesson::countsForProgress).allMatch(l -> completed.contains(l.getId()))) return true;
         }
         return false;
     }

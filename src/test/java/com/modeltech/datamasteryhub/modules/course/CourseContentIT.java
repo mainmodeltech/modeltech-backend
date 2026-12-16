@@ -302,31 +302,6 @@ class CourseContentIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM course_lessons WHERE type = 'ASSIGNMENT'", Integer.class)).isEqualTo(8);
     }
 
-    @Test
-    void learnerCourse_doesNotShowWorksYet_andTheyNeverBlockTheNextModule() throws Exception {
-        enroll("awa@example.com", LocalDate.now().minusDays(1), LocalDate.now().plusDays(60));
-        JsonNode programme = save("""
-                {"settings":{"sequentialUnlock":true},"modules":[
-                  {"title":"Module 1","lessons":[
-                    {"title":"1.1 Vidéo","type":"VIDEO","status":"PUBLISHED"},
-                    {"title":"1.2 TP obligatoire","type":"ASSIGNMENT","status":"PUBLISHED","assignment":{"kind":"TP","required":true}}]},
-                  {"title":"Module 2","lessons":[{"title":"2.1 Suite","type":"VIDEO","status":"PUBLISHED"}]}]}""");
-        RequestPostProcessor awa = user("awa@example.com", "LEARNER");
-
-        JsonNode course = json(mockMvc.perform(get(learnerCourseUrl()).with(awa)).andExpect(status().isOk()));
-        assertThat(titles(course.at("/content/modules/0/lessons"))).containsExactly("1.1 Vidéo");
-
-        // le travail obligatoire, qui ne peut pas encore être rendu, ne ferme pas la porte du module suivant
-        progress(programme.at("/modules/0/lessons/0/id").asText(), awa, "{\"completed\":true,\"positionSeconds\":0}")
-                .andExpect(status().isNoContent());
-        progress(programme.at("/modules/1/lessons/0/id").asText(), awa, "{\"completed\":true,\"positionSeconds\":0}")
-                .andExpect(status().isNoContent());
-
-        // l'éditeur, lui, voit le travail avec ses réglages
-        JsonNode editor = json(mockMvc.perform(get(url()).with(staff("ADMIN"))).andExpect(status().isOk()));
-        assertThat(editor.at("/modules/0/lessons/1/assignment/required").asBoolean()).isTrue();
-    }
-
     // ── Espace apprenant ─────────────────────────────────────────────
 
     @Test

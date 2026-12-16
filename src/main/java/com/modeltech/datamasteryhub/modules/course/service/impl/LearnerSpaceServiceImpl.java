@@ -272,6 +272,11 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
             if (completed && !progress.isCompleted()) throw access.forbidden("Un quiz se valide en le réussissant.");
             completed = progress.isCompleted();
         }
+        // Un travail se valide en le rendant (travaux à rendre), jamais sur simple déclaration du client
+        if (lesson.getType() == LessonType.ASSIGNMENT) {
+            if (completed && !progress.isCompleted()) throw access.forbidden("Un travail se valide en le rendant.");
+            completed = progress.isCompleted();
+        }
         if (completed && !progress.isCompleted() && access.isModuleLocked(learner, lesson)) {
             throw access.forbidden("Terminez d'abord les leçons du module précédent.");
         }

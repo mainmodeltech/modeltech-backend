@@ -29,12 +29,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CourseContentAssembler {
 
-    /**
-     * Les travaux à rendre ne sont pas encore proposés aux apprenants (lot T1 : configuration seulement). Passe à {@code true}
-     * avec l'espace apprenant des travaux (lot T2), en même temps que le comptage de la progression.
-     */
-    static final boolean LEARNER_SEES_ASSIGNMENTS = false;
-
     private final CourseConfigRepository configRepository;
     private final CourseModuleRepository moduleRepository;
     private final CourseLessonRepository lessonRepository;
@@ -104,7 +98,7 @@ public class CourseContentAssembler {
             List<CourseContentPayload.LessonItem> lessonItems = new ArrayList<>();
             int lessonOrder = 0;
             for (CourseLesson l : lessonsByModule.getOrDefault(m.getId(), List.of())) {
-                if (learnerView && (l.getStatus() == LessonStatus.DRAFT || !LEARNER_SEES_ASSIGNMENTS && l.getType() == LessonType.ASSIGNMENT)) continue;
+                if (learnerView && l.getStatus() == LessonStatus.DRAFT) continue;
                 lessonItems.add(toLessonItem(l, ++lessonOrder, resourcesByLesson.getOrDefault(l.getId(), List.of()), learnerView, learnerView && locked));
             }
             moduleItems.add(CourseContentPayload.ModuleItem.builder()
