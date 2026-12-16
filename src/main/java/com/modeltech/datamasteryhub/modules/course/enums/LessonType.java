@@ -4,5 +4,7 @@ public enum LessonType {
     VIDEO,
     RESOURCE,
     LIVE,
-    QUIZ
+    QUIZ,
+    /** Travail à rendre (TP, exercice, pratique) : consigne, délai, dépôt de l'apprenant, correction. */
+    ASSIGNMENT
 }

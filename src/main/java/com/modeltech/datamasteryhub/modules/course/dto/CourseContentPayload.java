@@ -1,6 +1,8 @@
 package com.modeltech.datamasteryhub.modules.course.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.modeltech.datamasteryhub.modules.course.enums.AssignmentDueUnit;
+import com.modeltech.datamasteryhub.modules.course.enums.AssignmentKind;
 import com.modeltech.datamasteryhub.modules.course.enums.LessonStatus;
 import com.modeltech.datamasteryhub.modules.course.enums.LessonType;
 import lombok.AllArgsConstructor;
@@ -88,6 +90,8 @@ public class CourseContentPayload {
         private String liveAt;
         private String liveUrl;
         private Quiz quiz;
+        /** Réglages d'un travail à rendre (type ASSIGNMENT) ; nul pour les autres types. */
+        private Assignment assignment;
         @Builder.Default
         private List<ResourceItem> resources = new ArrayList<>();
     }
@@ -99,6 +103,18 @@ public class CourseContentPayload {
         private Integer passThreshold;
         /** Nulle = tentatives illimitées. */
         private Integer maxAttempts;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Assignment {
+        /** TP, EXERCICE ou PRATIQUE : le libellé montré à l'apprenant. */
+        private AssignmentKind kind;
+        /** Délai à partir de la première ouverture par l'apprenant ; nul (avec l'unité) = sans échéance. */
+        private Integer dueAmount;
+        private AssignmentDueUnit dueUnit;
+        /** Obligatoire : à rendre pour ouvrir le module suivant. Facultatif (défaut) : ne bloque jamais. */
+        private Boolean required;
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor

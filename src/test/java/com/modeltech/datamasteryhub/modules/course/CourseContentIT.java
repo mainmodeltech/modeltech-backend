@@ -225,6 +225,108 @@ class CourseContentIT extends AbstractIntegrationTest {
                 .content("{\"modules\":[]}")).andExpect(status().isForbidden());
     }
 
+    // ── Travaux à rendre (TP, exercice, pratique) : réglages ──────────
+
+    @Test
+    void put_savesTheAssignmentSettings_andGetReturnsThem() throws Exception {
+        JsonNode saved = save("""
+                {"modules":[{"title":"Module 1","lessons":[
+                  {"title":"TP Power Query","type":"ASSIGNMENT","status":"PUBLISHED","description":"Nettoyez le fichier joint.",
+                   "assignment":{"kind":"TP","dueAmount":3,"dueUnit":"DAYS","required":true},
+                   "resources":[{"name":"Données","fileType":"xlsx","url":"https://files.example.com/data.xlsx"}]},
+                  {"title":"Exercice libre","type":"ASSIGNMENT","status":"DRAFT"},
+                  {"title":"Intro","type":"VIDEO","status":"PUBLISHED","assignment":{"kind":"PRATIQUE","required":true}}]}]}""");
+
+        JsonNode tp = saved.at("/modules/0/lessons/0");
+        assertThat(tp.at("/assignment/kind").asText()).isEqualTo("TP");
+        assertThat(tp.at("/assignment/dueAmount").asInt()).isEqualTo(3);
+        assertThat(tp.at("/assignment/dueUnit").asText()).isEqualTo("DAYS");
+        assertThat(tp.at("/assignment/required").asBoolean()).isTrue();
+        assertThat(tp.at("/resources/0/name").asText()).as("la consigne peut porter des documents").isEqualTo("Données");
+
+        JsonNode free = saved.at("/modules/0/lessons/1/assignment");
+        assertThat(free.get("kind").asText()).as("type par défaut").isEqualTo("TP");
+        assertThat(free.get("dueAmount").isNull()).as("sans échéance").isTrue();
+        assertThat(free.get("dueUnit").isNull()).isTrue();
+        assertThat(free.get("required").asBoolean()).as("facultatif par défaut").isFalse();
+
+        assertThat(saved.at("/modules/0/lessons/2/assignment").isNull())
+                .as("des réglages reçus sur une leçon qui n'est pas un travail ne sont ni gardés ni renvoyés").isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM course_lessons WHERE type <> 'ASSIGNMENT' AND assignment_kind IS NOT NULL",
+                Integer.class)).isZero();
+
+        JsonNode reread = json(mockMvc.perform(get(url()).with(staff("ADMIN"))).andExpect(status().isOk()));
+        assertThat(reread.at("/modules")).isEqualTo(saved.at("/modules"));
+    }
+
+    @Test
+    void put_changingAWorkIntoAnotherType_clearsItsSettings() throws Exception {
+        JsonNode saved = save("""
+                {"modules":[{"title":"M","lessons":[
+                  {"title":"TP","type":"ASSIGNMENT","status":"PUBLISHED","assignment":{"kind":"EXERCICE","dueAmount":48,"dueUnit":"HOURS","required":true}}]}]}""");
+        String moduleId = saved.at("/modules/0/id").asText();
+        String lessonId = saved.at("/modules/0/lessons/0/id").asText();
+
+        JsonNode changed = save("""
+                {"modules":[{"id":"%s","title":"M","lessons":[
+                  {"id":"%s","title":"TP devenu vidéo","type":"VIDEO","status":"PUBLISHED"}]}]}""".formatted(moduleId, lessonId));
+
+        assertThat(changed.at("/modules/0/lessons/0/assignment").isNull()).isTrue();
+        assertThat(jdbc.queryForMap("SELECT assignment_kind, assignment_due_amount, assignment_required FROM course_lessons WHERE id = ?::uuid",
+                lessonId)).containsEntry("assignment_kind", null).containsEntry("assignment_due_amount", null)
+                .containsEntry("assignment_required", false);
+    }
+
+    @Test
+    void put_refusesMoreThanFourWorksPerModule_andIncoherentDelays_andSavesNothing() throws Exception {
+        String work = "{\"title\":\"T%d\",\"type\":\"ASSIGNMENT\",\"status\":\"DRAFT\"}";
+        String five = String.join(",", work.formatted(1), work.formatted(2), work.formatted(3), work.formatted(4), work.formatted(5));
+        String delay = "{\"title\":\"T\",\"type\":\"ASSIGNMENT\",\"status\":\"DRAFT\",\"assignment\":%s}";
+        String[] invalid = {
+                "{\"modules\":[{\"title\":\"M\",\"lessons\":[" + five + "]}]}",                                  // 5 travaux dans un module
+                "{\"modules\":[{\"title\":\"M\",\"lessons\":[" + delay.formatted("{\"dueAmount\":3}") + "]}]}",       // durée sans unité
+                "{\"modules\":[{\"title\":\"M\",\"lessons\":[" + delay.formatted("{\"dueUnit\":\"DAYS\"}") + "]}]}",   // unité sans durée
+                "{\"modules\":[{\"title\":\"M\",\"lessons\":[" + delay.formatted("{\"dueAmount\":0,\"dueUnit\":\"DAYS\"}") + "]}]}",
+                "{\"modules\":[{\"title\":\"M\",\"lessons\":[" + delay.formatted("{\"dueAmount\":721,\"dueUnit\":\"HOURS\"}") + "]}]}",
+                "{\"modules\":[{\"title\":\"M\",\"lessons\":[" + delay.formatted("{\"dueAmount\":181,\"dueUnit\":\"DAYS\"}") + "]}]}",
+                "{\"modules\":[{\"title\":\"M\",\"lessons\":[" + delay.formatted("{\"kind\":\"DEVOIR\"}") + "]}]}",          // genre inconnu
+                "{\"modules\":[{\"title\":\"M\",\"lessons\":[" + delay.formatted("{\"dueAmount\":2,\"dueUnit\":\"WEEKS\"}") + "]}]}",
+        };
+        for (String body : invalid) {
+            mockMvc.perform(put(url()).with(staff("ADMIN")).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        // 4 par module est permis, et la limite est par module : 4 + 4 dans deux modules passent
+        String four = String.join(",", work.formatted(1), work.formatted(2), work.formatted(3), work.formatted(4));
+        save("{\"modules\":[{\"title\":\"A\",\"lessons\":[" + four + "]},{\"title\":\"B\",\"lessons\":[" + four + "]}]}");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM course_lessons WHERE type = 'ASSIGNMENT'", Integer.class)).isEqualTo(8);
+    }
+
+    @Test
+    void learnerCourse_doesNotShowWorksYet_andTheyNeverBlockTheNextModule() throws Exception {
+        enroll("awa@example.com", LocalDate.now().minusDays(1), LocalDate.now().plusDays(60));
+        JsonNode programme = save("""
+                {"settings":{"sequentialUnlock":true},"modules":[
+                  {"title":"Module 1","lessons":[
+                    {"title":"1.1 Vidéo","type":"VIDEO","status":"PUBLISHED"},
+                    {"title":"1.2 TP obligatoire","type":"ASSIGNMENT","status":"PUBLISHED","assignment":{"kind":"TP","required":true}}]},
+                  {"title":"Module 2","lessons":[{"title":"2.1 Suite","type":"VIDEO","status":"PUBLISHED"}]}]}""");
+        RequestPostProcessor awa = user("awa@example.com", "LEARNER");
+
+        JsonNode course = json(mockMvc.perform(get(learnerCourseUrl()).with(awa)).andExpect(status().isOk()));
+        assertThat(titles(course.at("/content/modules/0/lessons"))).containsExactly("1.1 Vidéo");
+
+        // le travail obligatoire, qui ne peut pas encore être rendu, ne ferme pas la porte du module suivant
+        progress(programme.at("/modules/0/lessons/0/id").asText(), awa, "{\"completed\":true,\"positionSeconds\":0}")
+                .andExpect(status().isNoContent());
+        progress(programme.at("/modules/1/lessons/0/id").asText(), awa, "{\"completed\":true,\"positionSeconds\":0}")
+                .andExpect(status().isNoContent());
+
+        // l'éditeur, lui, voit le travail avec ses réglages
+        JsonNode editor = json(mockMvc.perform(get(url()).with(staff("ADMIN"))).andExpect(status().isOk()));
+        assertThat(editor.at("/modules/0/lessons/1/assignment/required").asBoolean()).isTrue();
+    }
+
     // ── Espace apprenant ─────────────────────────────────────────────
 
     @Test
