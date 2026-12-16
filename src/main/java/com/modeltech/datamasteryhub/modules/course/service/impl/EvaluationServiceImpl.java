@@ -478,7 +478,7 @@ public class EvaluationServiceImpl implements EvaluationService {
 
     /** Leçons non brouillon de la formation, dans l'ordre du programme. */
     private List<CourseLesson> lessonsOf(Bootcamp bootcamp) {
-        return lessonRepository.findAllByBootcampIds(List.of(bootcamp.getId())).stream()
+        return lessonRepository.findAllTrackedByBootcampIds(List.of(bootcamp.getId())).stream()
                 .filter(l -> l.getStatus() != LessonStatus.DRAFT).toList();
     }
 

@@ -1,6 +1,8 @@
 package com.modeltech.datamasteryhub.modules.course.entity;
 
 import com.modeltech.datamasteryhub.common.persistence.BaseEntity;
+import com.modeltech.datamasteryhub.modules.course.enums.AssignmentDueUnit;
+import com.modeltech.datamasteryhub.modules.course.enums.AssignmentKind;
 import com.modeltech.datamasteryhub.modules.course.enums.LessonStatus;
 import com.modeltech.datamasteryhub.modules.course.enums.LessonType;
 import jakarta.persistence.*;
@@ -69,4 +71,21 @@ public class CourseLesson extends BaseEntity {
     /** Nulle = tentatives illimitées. */
     @Column(name = "quiz_max_attempts")
     private Integer quizMaxAttempts;
+
+    /** Réglages d'une leçon ASSIGNMENT (nuls pour les autres types). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "assignment_kind", length = 20)
+    private AssignmentKind assignmentKind;
+
+    /** Délai à partir de la première ouverture par l'apprenant ; nul = sans échéance. */
+    @Column(name = "assignment_due_amount")
+    private Integer assignmentDueAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "assignment_due_unit", length = 10)
+    private AssignmentDueUnit assignmentDueUnit;
+
+    /** Obligatoire : à rendre pour ouvrir le module suivant. Facultatif : ne bloque jamais. */
+    @Column(name = "assignment_required", nullable = false)
+    private boolean assignmentRequired;
 }

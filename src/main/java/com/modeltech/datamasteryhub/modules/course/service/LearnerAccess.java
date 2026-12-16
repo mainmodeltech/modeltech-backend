@@ -93,7 +93,7 @@ public class LearnerAccess {
 
         Set<UUID> completed = progressRepository.findAllByLearnerIdAndIsDeletedFalse(learner.getId()).stream()
                 .filter(LessonProgress::isCompleted).map(p -> p.getLesson().getId()).collect(Collectors.toSet());
-        Map<UUID, List<CourseLesson>> byModule = lessonRepository.findAllByBootcampIds(List.of(bootcamp.getId())).stream()
+        Map<UUID, List<CourseLesson>> byModule = lessonRepository.findAllTrackedByBootcampIds(List.of(bootcamp.getId())).stream()
                 .filter(l -> l.getStatus() != LessonStatus.DRAFT)
                 .collect(Collectors.groupingBy(l -> l.getModule().getId(), LinkedHashMap::new, Collectors.toList()));
 

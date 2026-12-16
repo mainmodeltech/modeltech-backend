@@ -77,7 +77,7 @@ public class LearnerSpaceServiceImpl implements LearnerSpaceService {
 
         List<UUID> formationIds = enrollments.stream().map(e -> e.getRegistration().getBootcamp().getId()).toList();
         List<CourseLesson> lessons = formationIds.isEmpty() ? List.of()
-                : lessonRepository.findAllByBootcampIds(formationIds).stream()
+                : lessonRepository.findAllTrackedByBootcampIds(formationIds).stream()
                         .filter(l -> l.getStatus() != LessonStatus.DRAFT).toList();
         Map<UUID, LessonProgress> progress = progressRepository.findAllByLearnerIdAndIsDeletedFalse(learner.getId())
                 .stream().collect(Collectors.toMap(p -> p.getLesson().getId(), Function.identity(), (a, b) -> a));

@@ -12,6 +12,7 @@ import com.modeltech.datamasteryhub.modules.course.repository.CourseConfigReposi
 import com.modeltech.datamasteryhub.modules.course.repository.CourseLessonRepository;
 import com.modeltech.datamasteryhub.modules.course.repository.CourseModuleRepository;
 import com.modeltech.datamasteryhub.modules.course.repository.LessonResourceRepository;
+import com.modeltech.datamasteryhub.modules.course.service.AssignmentRules;
 import com.modeltech.datamasteryhub.modules.course.service.CourseAccessPolicy;
 import com.modeltech.datamasteryhub.modules.course.service.CourseContentAssembler;
 import com.modeltech.datamasteryhub.modules.course.service.CourseContentService;
@@ -209,6 +210,8 @@ public class CourseContentServiceImpl implements CourseContentService {
         lesson.setLiveAt(parseLiveAt(lp.getLiveAt()));
         lesson.setLiveUrl(webUrl(lp.getLiveUrl(), "liveUrl"));
 
+        AssignmentRules.apply(lesson, lp);
+
         CourseContentPayload.Quiz q = validatedQuiz(lp);
         lesson.setQuizQuestionCount(q != null ? q.getQuestionCount() : null);
         lesson.setQuizPassThreshold(q != null ? q.getPassThreshold() : null);
@@ -254,6 +257,7 @@ public class CourseContentServiceImpl implements CourseContentService {
             requireUniqueId(m.getId(), seen);
             List<CourseContentPayload.LessonItem> lessons = orEmpty(m.getLessons());
             if (lessons.size() > MAX_LESSONS_PER_MODULE) throw bad("100 leçons maximum par module.");
+            AssignmentRules.validateModule(lessons);
             for (CourseContentPayload.LessonItem l : lessons) {
                 requireTitle(l.getTitle(), "leçon");
                 requireUniqueId(l.getId(), seen);

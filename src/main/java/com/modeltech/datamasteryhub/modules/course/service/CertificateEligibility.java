@@ -50,7 +50,7 @@ public class CertificateEligibility {
 
     public Evaluation evaluate(Learner learner, Bootcamp bootcamp, BootcampSession session) {
         CourseConfig config = assembler.configOf(bootcamp);
-        List<CourseLesson> lessons = lessonRepository.findAllByBootcampIds(List.of(bootcamp.getId())).stream()
+        List<CourseLesson> lessons = lessonRepository.findAllTrackedByBootcampIds(List.of(bootcamp.getId())).stream()
                 .filter(l -> l.getStatus() != LessonStatus.DRAFT).toList();
         Set<UUID> lessonIds = lessons.stream().map(CourseLesson::getId).collect(Collectors.toSet());
 
