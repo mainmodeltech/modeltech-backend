@@ -51,6 +51,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AssignmentReviewIT extends AbstractIntegrationTest {
 
     @MockBean private StorageService storageService;
+    // La correction envoie un e-mail : on ne laisse pas de lignes dans le journal d'envoi partagé avec les autres tests
+    @MockBean private com.modeltech.datamasteryhub.modules.notification.channel.MessageDispatcher dispatcher;
 
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbc;

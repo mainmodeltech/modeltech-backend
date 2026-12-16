@@ -14,6 +14,8 @@ import com.modeltech.datamasteryhub.modules.course.repository.AssignmentDepositR
 import com.modeltech.datamasteryhub.modules.course.repository.AssignmentFeedbackRepository;
 import com.modeltech.datamasteryhub.modules.course.repository.AssignmentSubmissionRepository;
 import com.modeltech.datamasteryhub.modules.course.service.AssignmentDepositMapper;
+import com.modeltech.datamasteryhub.modules.course.service.AssignmentMessages;
+import com.modeltech.datamasteryhub.modules.notification.channel.MessageDispatcher;
 import com.modeltech.datamasteryhub.modules.course.service.AssignmentPolicy;
 import com.modeltech.datamasteryhub.modules.course.service.AssignmentReviewService;
 import com.modeltech.datamasteryhub.modules.course.service.SessionAccessPolicy;
@@ -58,6 +60,8 @@ public class AssignmentReviewServiceImpl implements AssignmentReviewService {
     private final AssignmentDepositMapper depositMapper;
     private final SessionAccessPolicy sessionAccess;
     private final AdminUserRepository adminUserRepository;
+    private final AssignmentMessages messages;
+    private final MessageDispatcher dispatcher;
     private final AuditService audit;
 
     @Override
@@ -134,6 +138,8 @@ public class AssignmentReviewServiceImpl implements AssignmentReviewService {
                 (decision == AssignmentStatus.VALIDATED ? "Travail validé : « " : "Reprise demandée : « ") + submission.getLesson().getTitle()
                         + " » de " + submission.getLearner().getFullName());
         log.info("Travail {} de l'apprenant {} : {} par {}", submission.getLesson().getId(), submission.getLearner().getId(), decision, actorEmail);
+        // L'apprenant est prévenu en tâche de fond : un e-mail qui ne part pas ne défait jamais la correction
+        dispatcher.sendAll(List.of(messages.reviewed(submission, decision, feedback.getMessage(), feedback.getAuthorName())), null);
         return detailOf(submission);
     }
 

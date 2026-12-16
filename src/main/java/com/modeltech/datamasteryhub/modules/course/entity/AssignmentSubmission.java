@@ -40,4 +40,8 @@ public class AssignmentSubmission extends BaseEntity {
     /** Échéance figée à l'ouverture ; nulle = sans échéance. */
     @Column(name = "due_at", updatable = false)
     private LocalDateTime dueAt;
+
+    /** Rappel « il vous reste moins de 24 h » déjà envoyé : il ne part qu'une fois par travail. */
+    @Column(name = "due_reminder_sent_at")
+    private LocalDateTime dueReminderSentAt;
 }
