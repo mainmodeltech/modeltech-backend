@@ -62,6 +62,7 @@ public class AssignmentReviewServiceImpl implements AssignmentReviewService {
     private final AdminUserRepository adminUserRepository;
     private final AssignmentMessages messages;
     private final MessageDispatcher dispatcher;
+    private final com.modeltech.datamasteryhub.modules.course.service.CertificateService certificateService;
     private final AuditService audit;
 
     @Override
@@ -138,6 +139,10 @@ public class AssignmentReviewServiceImpl implements AssignmentReviewService {
                 (decision == AssignmentStatus.VALIDATED ? "Travail validé : « " : "Reprise demandée : « ") + submission.getLesson().getTitle()
                         + " » de " + submission.getLearner().getFullName());
         log.info("Travail {} de l'apprenant {} : {} par {}", submission.getLesson().getId(), submission.getLearner().getId(), decision, actorEmail);
+        // Un travail validé peut compléter les conditions du certificat (option « travaux validés ») : même réflexe que le projet final
+        if (decision == AssignmentStatus.VALIDATED) {
+            certificateService.issueIfEligible(submission.getLearner().getId(), submission.getLesson().getModule().getBootcamp().getId());
+        }
         // L'apprenant est prévenu en tâche de fond : un e-mail qui ne part pas ne défait jamais la correction
         dispatcher.sendAll(List.of(messages.reviewed(submission, decision, feedback.getMessage(), feedback.getAuthorName())), null);
         return detailOf(submission);

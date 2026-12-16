@@ -122,6 +122,7 @@ public class CourseContentAssembler {
                         .quizPassPercent(config.getQuizPassPercent())
                         .livePresencePercent(config.getLivePresencePercent())
                         .finalProjectValidated(config.isFinalProjectValidated())
+                        .assignmentsValidated(config.isAssignmentsValidated())
                         .template(config.getCertificateTemplate())
                         .build())
                 .modules(moduleItems)

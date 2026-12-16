@@ -51,6 +51,7 @@ public class LearnerTrackingDetailService {
     private final LearnerActivityRepository activityRepository;
     private final CourseContentAssembler assembler;
     private final LearnerAccess access;
+    private final AssignmentCertificateFacts assignmentFacts;
     private final SessionAccessPolicy sessionAccess;
 
     @Value("${app.tracking.active-hours:48}")
@@ -107,7 +108,7 @@ public class LearnerTrackingDetailService {
         int livesPresent = (int) callByLesson.values().stream().filter(c -> presentCalls.contains(c.getId())).count();
         List<EvaluationPayloads.CertificateCondition> conditions = CertificateConditions.evaluate(config,
                 new CertificateConditions.Facts(lessons, completed, passed, callByLesson.size(), livesPresent,
-                        hasProject && config.isFinalProjectValidated() ? project : null));
+                        hasProject && config.isFinalProjectValidated() ? project : null, assignmentFacts.validatedOf(config, learnerId)));
 
         boolean issued = !certificateRepository.findAllByBootcampIdAndLearnerIdInAndStatusAndIsDeletedFalse(
                 bootcamp.getId(), List.of(learnerId), Certificate.VALID).isEmpty();

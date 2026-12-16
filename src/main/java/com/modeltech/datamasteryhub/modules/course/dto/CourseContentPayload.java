@@ -51,6 +51,8 @@ public class CourseContentPayload {
         private Integer quizPassPercent;
         private Integer livePresencePercent;
         private Boolean finalProjectValidated;
+        /** Les travaux obligatoires doivent être validés (pas seulement rendus). */
+        private Boolean assignmentsValidated;
         private String template;
     }
 

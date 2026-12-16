@@ -63,6 +63,7 @@ public class EvaluationServiceImpl implements EvaluationService {
     private final com.modeltech.datamasteryhub.modules.course.service.CertificateService certificateService;
     private final com.modeltech.datamasteryhub.modules.course.repository.CertificateRepository certificateRepository;
     private final AuditService audit;
+    private final com.modeltech.datamasteryhub.modules.course.service.AssignmentCertificateFacts assignmentFacts;
     private final com.modeltech.datamasteryhub.modules.auth.repository.LearnerActivityRepository activityRepository;
 
     /** « Actif » : activité depuis moins de X heures. Au-delà, « ralenti » jusqu'à Y jours, puis « décroché ». */
@@ -111,7 +112,8 @@ public class EvaluationServiceImpl implements EvaluationService {
                 attempts.entrySet().stream().filter(e -> e.getValue().stream().anyMatch(a -> Boolean.TRUE.equals(a.getPassed())))
                         .map(Map.Entry::getKey).collect(Collectors.toSet()),
                 live.total(), live.presentCount(learner.getId()),
-                project != null && config.isFinalProjectValidated() ? project.getStatus() : null);
+                project != null && config.isFinalProjectValidated() ? project.getStatus() : null,
+                assignmentFacts.validatedOf(config, learner.getId()));
 
         return EvaluationPayloads.EvaluationsOverview.builder()
                 .formationId(bootcamp.getId().toString())
@@ -280,6 +282,7 @@ public class EvaluationServiceImpl implements EvaluationService {
         TrackingInsights.Thresholds thresholds = TrackingInsights.Thresholds.of(activeHours, slowingDays);
         boolean endingSoon = session.getEndDate() != null && !today.isBefore(session.getEndDate().minusDays(AT_RISK_DAYS));
         int quizTotal = (int) lessons.stream().filter(l -> l.getType() == LessonType.QUIZ).count();
+        Map<UUID, Set<UUID>> validatedAssignmentsBy = assignmentFacts.validatedBy(config, enrollments.stream().map(en -> en.getLearner().getId()).toList());
         List<EvaluationPayloads.TrackedLearner> learners = new ArrayList<>();
         for (Enrollment e : enrollments) {
             Learner learner = e.getLearner();
@@ -288,7 +291,7 @@ public class EvaluationServiceImpl implements EvaluationService {
             Set<UUID> passed = passedQuizBy.getOrDefault(id, Set.of());
             ProjectStatus project = projectBy.getOrDefault(id, ProjectStatus.NOT_STARTED);
             CertificateConditions.Facts facts = new CertificateConditions.Facts(lessons, completed, passed, live.total(), live.presentCount(id),
-                    hasProject && config.isFinalProjectValidated() ? project : null);
+                    hasProject && config.isFinalProjectValidated() ? project : null, validatedAssignmentsBy.getOrDefault(id, Set.of()));
             boolean ready = CertificateConditions.allMet(CertificateConditions.evaluate(config, facts));
 
             List<LessonProgress> rows = progressBy.getOrDefault(id, List.of());

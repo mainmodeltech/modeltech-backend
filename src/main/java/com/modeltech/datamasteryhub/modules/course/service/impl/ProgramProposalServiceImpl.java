@@ -17,6 +17,7 @@ import com.modeltech.datamasteryhub.modules.course.dto.ProposalPayloads;
 import com.modeltech.datamasteryhub.modules.course.entity.CourseContentProposal;
 import com.modeltech.datamasteryhub.modules.course.enums.LessonStatus;
 import com.modeltech.datamasteryhub.modules.course.enums.LessonType;
+import com.modeltech.datamasteryhub.modules.course.service.AssignmentRules;
 import com.modeltech.datamasteryhub.modules.course.enums.ProposalStatus;
 import com.modeltech.datamasteryhub.modules.course.repository.CourseContentProposalRepository;
 import com.modeltech.datamasteryhub.modules.course.service.CourseContentAssembler;
@@ -380,6 +381,16 @@ public class ProgramProposalServiceImpl implements ProgramProposalService {
                     if (current.getType() == LessonType.QUIZ && l.getType() != LessonType.QUIZ) {
                         throw bad("La leçon « " + current.getTitle() + " » est un quiz en ligne : son type ne peut pas être changé.");
                     }
+                    // Un travail à rendre en ligne a des apprenants en cours : une proposition ne le crée pas, ne le convertit pas et ne le règle pas
+                    if (current.getType() == LessonType.ASSIGNMENT && l.getType() != LessonType.ASSIGNMENT) {
+                        throw bad("La leçon « " + current.getTitle() + " » est un travail à rendre en ligne : son type ne peut pas être changé.");
+                    }
+                    if (current.getType() != LessonType.ASSIGNMENT && l.getType() == LessonType.ASSIGNMENT) {
+                        throw bad("La leçon « " + l.getTitle() + " » existe en ligne : seule une nouvelle leçon peut être un travail à rendre.");
+                    }
+                    if (l.getType() == LessonType.ASSIGNMENT && !AssignmentRules.sameSettings(current.getAssignment(), l.getAssignment())) {
+                        throw bad("Les réglages (type, délai, obligatoire) du travail « " + l.getTitle() + " » déjà en ligne ne peuvent pas être modifiés par une proposition.");
+                    }
                 } else {
                     ref = isBlank(l.getClientKey()) ? null : l.getClientKey().trim();
                     if (ref == null) throw bad("La nouvelle leçon « " + l.getTitle() + " » n'a pas de clientKey.");
@@ -546,6 +557,7 @@ public class ProgramProposalServiceImpl implements ProgramProposalService {
                 .id(l.getId()).title(l.getTitle()).subtitle(l.getSubtitle()).type(l.getType()).status(l.getStatus())
                 .durationSeconds(l.getDurationSeconds()).videoProviderId(l.getVideoProviderId()).videoUrl(l.getVideoUrl())
                 .description(l.getDescription()).liveAt(l.getLiveAt()).liveUrl(l.getLiveUrl()).quiz(l.getQuiz())
+                .assignment(l.getAssignment())
                 .resources(new ArrayList<>(orEmpty(l.getResources())))
                 .build();
     }

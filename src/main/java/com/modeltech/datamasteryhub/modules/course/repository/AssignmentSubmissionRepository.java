@@ -61,4 +61,12 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
             ORDER BY s.startedAt, s.id
             """)
     List<Object[]> findWaitingBySession();
+
+    /** (apprenant, leçon) des travaux corrigés « validé » pour ces apprenants. */
+    @Query("""
+            SELECT s.learner.id, s.lesson.id FROM AssignmentSubmission s
+            WHERE s.isDeleted = false AND s.status = com.modeltech.datamasteryhub.modules.course.enums.AssignmentStatus.VALIDATED
+              AND s.learner.id IN :learnerIds
+            """)
+    List<Object[]> findValidatedByLearners(@Param("learnerIds") Collection<UUID> learnerIds);
 }
