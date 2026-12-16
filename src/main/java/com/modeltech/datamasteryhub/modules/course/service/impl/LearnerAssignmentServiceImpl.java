@@ -17,6 +17,7 @@ import com.modeltech.datamasteryhub.modules.course.repository.AssignmentFileRepo
 import com.modeltech.datamasteryhub.modules.course.repository.AssignmentSubmissionRepository;
 import com.modeltech.datamasteryhub.modules.course.repository.CourseLessonRepository;
 import com.modeltech.datamasteryhub.modules.course.repository.LessonProgressRepository;
+import com.modeltech.datamasteryhub.modules.course.service.AssignmentDepositMapper;
 import com.modeltech.datamasteryhub.modules.course.service.AssignmentPolicy;
 import com.modeltech.datamasteryhub.modules.course.service.CertificateService;
 import com.modeltech.datamasteryhub.modules.course.service.LearnerAccess;
@@ -32,11 +33,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Travaux à rendre, côté apprenant. Le serveur est seul juge : accès à la formation (inscription ouverte, non suspendue),
@@ -55,6 +54,7 @@ public class LearnerAssignmentServiceImpl implements LearnerAssignmentService {
     private final AssignmentSubmissionRepository submissionRepository;
     private final AssignmentDepositRepository depositRepository;
     private final AssignmentFileRepository fileRepository;
+    private final AssignmentDepositMapper depositMapper;
     private final LessonProgressRepository progressRepository;
     private final LearnerAccess access;
     private final StorageService storageService;
@@ -232,27 +232,7 @@ public class LearnerAssignmentServiceImpl implements LearnerAssignmentService {
 
     private AssignmentPayloads.Overview overview(CourseLesson lesson, AssignmentSubmission submission) {
         LocalDateTime now = now();
-        List<AssignmentDeposit> deposits = submission == null ? List.of()
-                : depositRepository.findAllBySubmissionIdAndIsDeletedFalseOrderByNumberAsc(submission.getId());
-        Map<UUID, List<AssignmentFile>> filesByDeposit = deposits.isEmpty() ? Map.of()
-                : fileRepository.findAllByDepositIdInAndIsDeletedFalseOrderByCreatedAtAsc(
-                                deposits.stream().map(AssignmentDeposit::getId).toList()).stream()
-                        .collect(Collectors.groupingBy(f -> f.getDeposit().getId()));
-
-        List<AssignmentPayloads.Deposit> items = deposits.stream().map(d -> AssignmentPayloads.Deposit.builder()
-                .number(d.getNumber())
-                .submittedAt(d.getSubmittedAt())
-                .late(d.isLate())
-                .note(d.getNote())
-                .files(filesByDeposit.getOrDefault(d.getId(), List.of()).stream().map(f -> AssignmentPayloads.FileItem.builder()
-                        .id(f.getId().toString())
-                        .name(f.getName())
-                        .sizeLabel(AssignmentPolicy.sizeLabel(f.getSizeBytes()))
-                        .uploadedAt(f.getCreatedAt())
-                        .downloadUrl(storageService.presignedGetUrl(f.getObjectKey(), AssignmentPolicy.DOWNLOAD_LINK_MINUTES))
-                        .build()).toList())
-                .feedback(List.of())
-                .build()).toList();
+        List<AssignmentPayloads.Deposit> items = submission == null ? List.of() : depositMapper.deposits(submission, true);
 
         Set<String> extensions = new TreeSet<>(AssignmentPolicy.ACCEPTED_EXTENSIONS);
         return AssignmentPayloads.Overview.builder()

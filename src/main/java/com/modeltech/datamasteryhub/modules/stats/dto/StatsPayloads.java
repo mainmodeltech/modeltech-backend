@@ -36,6 +36,8 @@ public final class StatsPayloads {
         private Long openQuestions;
         /** Projets finaux rendus, à corriger. */
         private Long projectsToReview;
+        /** Travaux à rendre rendus et pas encore corrigés. */
+        private Long assignmentsToReview;
         /** Lives dans les 7 prochains jours. */
         private Long upcomingLives;
         /** Certificats prêts, en attente de validation par l'équipe. */

@@ -73,6 +73,44 @@ public final class AssignmentPayloads {
         private LocalDateTime createdAt;
     }
 
+    /** Une ligne de la file de correction d'une session. */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class QueueItem {
+        private String submissionId;
+        private String lessonId;
+        private String lessonTitle;
+        private String moduleTitle;
+        private AssignmentKind kind;
+        private boolean required;
+        private String learnerId;
+        private String learnerName;
+        private String status;
+        private LocalDateTime startedAt;
+        private LocalDateTime dueAt;
+        /** Date du dernier rendu ; nulle si rien n'a été rendu. */
+        private LocalDateTime submittedAt;
+        /** Le premier rendu est arrivé après l'échéance. */
+        private boolean late;
+        /** Nombre de rendus (premier rendu + reprises). */
+        private int deposits;
+    }
+
+    /** Un travail à corriger : qui, quoi, et chaque rendu avec ses fichiers (liens signés) et ses retours. Jamais les brouillons. */
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class ReviewDetail {
+        private QueueItem item;
+        private List<Deposit> deposits;
+    }
+
+    @Data @NoArgsConstructor @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ReviewRequest {
+        /** VALIDATED ou CHANGES_REQUESTED. */
+        private String decision;
+        /** Obligatoire pour une reprise ; 5 000 caractères au plus. */
+        private String message;
+    }
+
     @Data @NoArgsConstructor @AllArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SubmitRequest {

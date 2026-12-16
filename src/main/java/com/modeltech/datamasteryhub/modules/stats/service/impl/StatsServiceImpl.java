@@ -63,6 +63,7 @@ public class StatsServiceImpl implements StatsService {
                 .unreadMessages(visible(Permission.MESSAGES_MANAGE, () -> count("SELECT count(*) FROM contact_messages WHERE is_deleted = false AND status = 'unread'", p)))
                 .openQuestions(visible(Permission.SESSIONS_TRACK, () -> count("SELECT count(*) FROM lesson_questions WHERE is_deleted = false AND answer IS NULL AND session_id IS NOT NULL", p)))
                 .projectsToReview(visible(Permission.SESSIONS_TRACK, () -> count("SELECT count(*) FROM project_submissions WHERE is_deleted = false AND status = 'SUBMITTED'", p)))
+                .assignmentsToReview(visible(Permission.SESSIONS_TRACK, () -> count("SELECT count(*) FROM assignment_submissions WHERE is_deleted = false AND status = 'SUBMITTED'", p)))
                 .upcomingLives(visible(Permission.SESSIONS_VIEW, () -> count("""
                         SELECT count(*) FROM course_lessons
                         WHERE is_deleted = false AND type = 'LIVE' AND status <> 'DRAFT' AND live_at BETWEEN :now AND :in7days
