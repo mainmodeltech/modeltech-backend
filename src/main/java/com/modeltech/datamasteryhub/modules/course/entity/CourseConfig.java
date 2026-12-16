@@ -46,6 +46,10 @@ public class CourseConfig extends BaseEntity {
     @Column(name = "final_project_validated", nullable = false)
     private boolean finalProjectValidated;
 
+    /** Option : les travaux obligatoires doivent être VALIDÉS (et non seulement rendus) pour obtenir le certificat. */
+    @Column(name = "assignments_validated", nullable = false)
+    private boolean assignmentsValidated;
+
     @Column(name = "certificate_template", nullable = false)
     private String certificateTemplate;
 

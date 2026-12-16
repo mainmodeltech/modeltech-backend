@@ -63,6 +63,16 @@ public final class AssignmentRules {
                 .build();
     }
 
+    /** Mêmes réglages (type, délai, caractère obligatoire) ? Sert aux propositions de formateur, qui ne règlent pas un travail en ligne. */
+    public static boolean sameSettings(CourseContentPayload.Assignment a, CourseContentPayload.Assignment b) {
+        AssignmentKind kindA = a == null || a.getKind() == null ? AssignmentKind.TP : a.getKind();
+        AssignmentKind kindB = b == null || b.getKind() == null ? AssignmentKind.TP : b.getKind();
+        return kindA == kindB
+                && java.util.Objects.equals(a == null ? null : a.getDueAmount(), b == null ? null : b.getDueAmount())
+                && java.util.Objects.equals(a == null ? null : a.getDueUnit(), b == null ? null : b.getDueUnit())
+                && (a != null && Boolean.TRUE.equals(a.getRequired())) == (b != null && Boolean.TRUE.equals(b.getRequired()));
+    }
+
     /** Recopie les réglages sur la leçon (les efface pour un autre type : la base l'exige). */
     public static void apply(CourseLesson lesson, CourseContentPayload.LessonItem payload) {
         CourseContentPayload.Assignment a = validate(payload);

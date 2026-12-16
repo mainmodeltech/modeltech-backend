@@ -39,6 +39,7 @@ public enum AuditAction {
     CERTIFICATE_EMAILED("Pédagogie", "Certificat envoyé par e-mail"),
     CERTIFICATE_EMAIL_SET("Pédagogie", "Adresse e-mail d'un certificat ajoutée ou modifiée"),
     QUIZ_ATTEMPTS_GRANTED("Pédagogie", "Tentatives de quiz accordées"),
+    ASSIGNMENT_REVIEWED("Pédagogie", "Travail à rendre corrigé (validé ou à reprendre)"),
     PROGRAM_PROPOSAL_CREATED("Pédagogie", "Proposition de modification du programme créée"),
     PROGRAM_PROPOSAL_SUBMITTED("Pédagogie", "Proposition de modification du programme soumise"),
     PROGRAM_PROPOSAL_WITHDRAWN("Pédagogie", "Proposition de modification du programme retirée par son auteur"),

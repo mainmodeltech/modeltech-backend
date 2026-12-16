@@ -88,4 +88,12 @@ public class CourseLesson extends BaseEntity {
     /** Obligatoire : à rendre pour ouvrir le module suivant. Facultatif : ne bloque jamais. */
     @Column(name = "assignment_required", nullable = false)
     private boolean assignmentRequired;
+
+    /**
+     * La leçon compte pour la progression de l'apprenant (déblocage du module suivant, pourcentage, certificat) : toutes,
+     * sauf un travail facultatif, qui ne bloque jamais.
+     */
+    public boolean countsForProgress() {
+        return type != LessonType.ASSIGNMENT || assignmentRequired;
+    }
 }

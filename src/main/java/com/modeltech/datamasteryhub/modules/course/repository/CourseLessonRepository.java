@@ -25,15 +25,15 @@ public interface CourseLessonRepository extends SoftDeleteRepository<CourseLesso
 
     /**
      * Leçons qui comptent pour la <b>progression</b> de l'apprenant (déblocage séquentiel, pourcentage de leçons terminées,
-     * suivi, certificat) : celles de {@link #findAllByBootcampIds} sauf les travaux à rendre, qui n'ont pas encore de
-     * moyen d'être terminés (lot T1). Le lot T2 ne retiendra que les travaux obligatoires.
+     * suivi, certificat) : celles de {@link #findAllByBootcampIds} sauf les travaux facultatifs, qui ne bloquent jamais
+     * (même règle que {@code CourseLesson#countsForProgress}).
      */
     @Query("""
             SELECT l FROM CourseLesson l
             JOIN FETCH l.module m
             JOIN FETCH m.bootcamp b
             WHERE b.id IN :bootcampIds AND l.isDeleted = false AND m.isDeleted = false
-              AND l.type <> com.modeltech.datamasteryhub.modules.course.enums.LessonType.ASSIGNMENT
+              AND (l.type <> com.modeltech.datamasteryhub.modules.course.enums.LessonType.ASSIGNMENT OR l.assignmentRequired = true)
             ORDER BY b.id, m.position, l.position
             """)
     List<CourseLesson> findAllTrackedByBootcampIds(@Param("bootcampIds") Collection<UUID> bootcampIds);

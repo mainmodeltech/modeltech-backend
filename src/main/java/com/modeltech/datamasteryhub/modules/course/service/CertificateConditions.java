@@ -25,7 +25,14 @@ public final class CertificateConditions {
      * @param requiredProject statut du projet final si la formation l'exige, sinon null
      */
     public record Facts(List<CourseLesson> lessons, Set<UUID> completedLessons, Set<UUID> passedQuizLessons,
-                        int livesTotal, int livesPresent, ProjectStatus requiredProject) {}
+                        int livesTotal, int livesPresent, ProjectStatus requiredProject, Set<UUID> validatedAssignments) {
+
+        /** Sans travaux validés connus (formation qui n'exige pas leur validation). */
+        public Facts(List<CourseLesson> lessons, Set<UUID> completedLessons, Set<UUID> passedQuizLessons,
+                     int livesTotal, int livesPresent, ProjectStatus requiredProject) {
+            this(lessons, completedLessons, passedQuizLessons, livesTotal, livesPresent, requiredProject, Set.of());
+        }
+    }
 
     public static List<EvaluationPayloads.CertificateCondition> evaluate(CourseConfig config, Facts f) {
         List<EvaluationPayloads.CertificateCondition> out = new ArrayList<>();
@@ -45,6 +52,16 @@ public final class CertificateConditions {
         int livePercent = percent(f.livesPresent(), f.livesTotal());
         out.add(condition("LIVES", "Présence aux lives", f.livesPresent() + " / " + f.livesTotal(), livePercent,
                 f.livesTotal() == 0 || livePercent >= config.getLivePresencePercent()));
+
+        // Option « travaux validés » : chaque travail obligatoire doit avoir été corrigé « validé » (un travail facultatif n'y compte pas)
+        if (config.isAssignmentsValidated()) {
+            List<CourseLesson> required = f.lessons().stream().filter(l -> l.getType() == LessonType.ASSIGNMENT && l.isAssignmentRequired()).toList();
+            if (!required.isEmpty()) {
+                int validated = (int) required.stream().filter(l -> f.validatedAssignments().contains(l.getId())).count();
+                out.add(condition("ASSIGNMENTS", "Travaux validés", validated + " / " + required.size(), percent(validated, required.size()),
+                        validated == required.size()));
+            }
+        }
 
         if (f.requiredProject() != null) {
             boolean validated = f.requiredProject() == ProjectStatus.VALIDATED;

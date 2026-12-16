@@ -280,6 +280,86 @@ class ProgramProposalIT extends AbstractIntegrationTest {
         assertThat(merged.at("/modules/0/lessons/2/status").asText()).isEqualTo("PUBLISHED");
     }
 
+    // ── Travaux à rendre ─────────────────────────────────────────────
+
+    @Test
+    void trainer_canProposeANewAssignment_whichApprovalAppliesAsADraftWithItsSettings() throws Exception {
+        ObjectNode body = startingPoint();
+        lessons(body).add(objectMapper.readTree("""
+                {"title":"TP Nettoyage","type":"ASSIGNMENT","status":"PUBLISHED","description":"Nettoyez le fichier.",
+                 "assignment":{"kind":"PRATIQUE","dueAmount":3,"dueUnit":"DAYS","required":true}}"""));
+        JsonNode saved = json(save(body).andExpect(status().isOk()));
+        // comme toute nouvelle leçon d'une proposition : forcée en brouillon, jamais publiée par le formateur
+        assertThat(saved.at("/content/modules/0/lessons/2/status").asText()).isEqualTo("DRAFT");
+        String id = saved.get("id").asText();
+        mockMvc.perform(post(BASE + "/mine/" + bootcamp.getId() + "/submit").with(trainer())).andExpect(status().isOk());
+        mockMvc.perform(post(BASE + "/" + id + "/approve").with(reviewer())).andExpect(status().isOk());
+
+        JsonNode merged = json(mockMvc.perform(get(contentUrl()).with(reviewer())).andExpect(status().isOk()));
+        JsonNode tp = merged.at("/modules/0/lessons/2");
+        assertThat(tp.get("type").asText()).isEqualTo("ASSIGNMENT");
+        assertThat(tp.get("status").asText()).isEqualTo("DRAFT");
+        assertThat(tp.at("/assignment/kind").asText()).isEqualTo("PRATIQUE");
+        assertThat(tp.at("/assignment/dueAmount").asInt()).isEqualTo(3);
+        assertThat(tp.at("/assignment/required").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aProposal_cannotExceedFourAssignmentsPerModule() throws Exception {
+        ObjectNode body = startingPoint();
+        for (int i = 1; i <= 5; i++) {
+            lessons(body).add(objectMapper.readTree("{\"title\":\"TP " + i + "\",\"type\":\"ASSIGNMENT\",\"status\":\"DRAFT\",\"assignment\":{\"kind\":\"TP\"}}"));
+        }
+        save(body).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anOnlineAssignment_cannotBeConvertedNorReconfigured_butItsTextCanBeEdited() throws Exception {
+        JsonNode live = json(mockMvc.perform(get(contentUrl()).with(reviewer())).andExpect(status().isOk()));
+        ((ArrayNode) live.at("/modules/0/lessons")).add(objectMapper.readTree("""
+                {"title":"TP en ligne","type":"ASSIGNMENT","status":"PUBLISHED","assignment":{"kind":"TP","dueAmount":2,"dueUnit":"DAYS","required":false}}"""));
+        mockMvc.perform(put(contentUrl()).with(reviewer()).contentType(MediaType.APPLICATION_JSON).content(live.toString())).andExpect(status().isOk());
+
+        ObjectNode body = startingPoint();
+        ObjectNode tp = (ObjectNode) lessons(body).get(2);
+        assertThat(tp.get("type").asText()).isEqualTo("ASSIGNMENT");
+        save(body).andExpect(status().isOk());                                   // inchangé : permis
+
+        tp.put("description", "Consigne précisée");                              // le texte se corrige
+        save(body).andExpect(status().isOk());
+
+        ((ObjectNode) tp.get("assignment")).put("required", true);              // réglage : refusé
+        save(body).andExpect(status().isBadRequest());
+        ((ObjectNode) tp.get("assignment")).put("required", false).put("dueAmount", 5);
+        save(body).andExpect(status().isBadRequest());
+        ((ObjectNode) tp.get("assignment")).put("dueAmount", 2).put("kind", "EXERCICE");
+        save(body).andExpect(status().isBadRequest());
+        ((ObjectNode) tp.get("assignment")).put("kind", "TP");
+        save(body).andExpect(status().isOk());
+
+        // Approbation : la fusion garde les réglages du travail en ligne et prend le texte corrigé
+        tp.put("description", "Consigne précisée");
+        String id = json(save(body).andExpect(status().isOk())).get("id").asText();
+        mockMvc.perform(post(BASE + "/mine/" + bootcamp.getId() + "/submit").with(trainer())).andExpect(status().isOk());
+        mockMvc.perform(post(BASE + "/" + id + "/approve").with(reviewer())).andExpect(status().isOk());
+        JsonNode merged = json(mockMvc.perform(get(contentUrl()).with(reviewer())).andExpect(status().isOk()));
+        assertThat(merged.at("/modules/0/lessons/2/description").asText()).isEqualTo("Consigne précisée");
+        assertThat(merged.at("/modules/0/lessons/2/assignment/dueAmount").asInt()).isEqualTo(2);
+        assertThat(merged.at("/modules/0/lessons/2/assignment/required").asBoolean()).isFalse();
+        assertThat(merged.at("/modules/0/lessons/2/status").asText()).isEqualTo("PUBLISHED");
+
+        body = startingPoint();
+        tp = (ObjectNode) lessons(body).get(2);
+        tp.put("type", "VIDEO");                                                 // conversion d'un travail en ligne : refusée
+        save(body).andExpect(status().isBadRequest());
+
+        body = startingPoint();                                                  // conversion d'une leçon en ligne en travail : refusée
+        ObjectNode video = (ObjectNode) lessons(body).get(0);
+        video.put("type", "ASSIGNMENT");
+        video.set("assignment", objectMapper.readTree("{\"kind\":\"TP\"}"));
+        save(body).andExpect(status().isBadRequest());
+    }
+
     // ── Séparation des tâches et états ───────────────────────────────
 
     @Test

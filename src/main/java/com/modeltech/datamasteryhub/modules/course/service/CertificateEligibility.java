@@ -41,6 +41,7 @@ public class CertificateEligibility {
     private final ProjectSubmissionRepository submissionRepository;
     private final LiveRollCallRepository rollCallRepository;
     private final LiveAttendanceRepository attendanceRepository;
+    private final AssignmentCertificateFacts assignmentFacts;
 
     /**
      * @param includesProject le projet final fait partie des conditions (exigé par la formation et défini)
@@ -84,7 +85,8 @@ public class CertificateEligibility {
         }
 
         var conditions = CertificateConditions.evaluate(config,
-                new CertificateConditions.Facts(lessons, completed, passedQuizzes, livesTotal, livesPresent, project));
+                new CertificateConditions.Facts(lessons, completed, passedQuizzes, livesTotal, livesPresent, project,
+                        assignmentFacts.validatedOf(config, learner.getId())));
         // Une formation sans programme n'ouvre droit à aucun certificat (toutes les conditions seraient « remplies » à vide)
         return new Evaluation(conditions, !lessons.isEmpty() && CertificateConditions.allMet(conditions), includesProject);
     }

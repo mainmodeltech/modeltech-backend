@@ -178,6 +178,7 @@ public class CourseContentServiceImpl implements CourseContentService {
             if (r.getQuizPassPercent() != null) config.setQuizPassPercent(percent(r.getQuizPassPercent(), "quizPassPercent"));
             if (r.getLivePresencePercent() != null) config.setLivePresencePercent(percent(r.getLivePresencePercent(), "livePresencePercent"));
             if (r.getFinalProjectValidated() != null) config.setFinalProjectValidated(r.getFinalProjectValidated());
+            if (r.getAssignmentsValidated() != null) config.setAssignmentsValidated(r.getAssignmentsValidated());
             if (r.getTemplate() != null && !r.getTemplate().isBlank()) {
                 if (r.getTemplate().length() > 255) throw bad("template : 255 caractères maximum.");
                 config.setCertificateTemplate(r.getTemplate().trim());
